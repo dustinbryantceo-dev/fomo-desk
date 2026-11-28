@@ -356,6 +356,8 @@
     const k = r.kind, cls = k === "bought" ? "buy" : k === "stopped" ? "stop" : k === "sold" ? (isTP(r) ? "tp" : "sell") : "skip";
     return `<div class="frow ${cls}" data-act="${k === "rejected" ? "audit" : "coin"}" data-mint="${esc(r.mint)}"><i></i><span class="ft trunc"><b>${esc(r.title)}</b> <span class="mut">${esc(r.subtitle || "")}</span></span><span class="fv">${esc(k === "rejected" ? "skip" : String(r.value || "").split(" · ")[0])}</span><span class="fts">${hm(r.ts)}</span></div>`;
   }
+  // where a coin came from: the trending scout's two lists (gmgn.py; tags gmgn_trend / gmgn_hot)
+  function srcTag(s) { return s === "gmgn_trend" ? '<span class="tag src">TREND 1H</span>' : s === "gmgn_hot" ? '<span class="tag src">HOT 5M</span>' : ""; }
   function reTag(x) { return (x && (x.reentry || x.flag === "reentry")) ? '<span class="tag re">Re-entry</span>' : ""; }
   function posCard(p) {
     const L = posLive(p), upp = (L.chg || 0) >= 0;
@@ -601,6 +603,12 @@
       <div class="row" style="min-height:40px"><div class="tx"><div class="t2">Tonight: ${s.tonight.reduce((a, r) => a + r.coins, 0)} skips · ${s.recent.length} recent coins</div></div><span class="ter">›</span></div></div>`;
   }
   // Home: why the bots are not buying right now. Reads the skips file the desk already publishes (top reasons, last hour).
+  // the trending scout: what its two lists sent into the pipeline in the last hour (skips.py scout())
+  function scoutLine(sc) {
+    const t = (sc && sc.gmgn_trend) || {}, h = (sc && sc.gmgn_hot) || {}, n = (t.admitted || 0) + (h.admitted || 0);
+    if (!sc) return "";
+    return `<div class="t2" style="padding:2px 0 8px">Trending scout: ${n ? `${n} coin${n === 1 ? "" : "s"} sent to the bots this hour (${(t.passed || 0) + (h.passed || 0)} passed the scanner)` : "watching the trending lists, nothing sent this hour"}</div>`;
+  }
   function whyCard(open) {
     const s = S.files["skips"]; if (!s || !s.last_hour) return "";
     const n = s.last_hour.reduce((a, r) => a + r.coins, 0), ix = ((S.files["replay/index"] || {}).trades) || [];
@@ -608,14 +616,15 @@
     const ago = m == null ? "" : m < 60 ? Math.round(m) + " min ago" : m < 2880 ? (m / 60).toFixed(m < 600 ? 1 : 0) + " h ago" : Math.round(m / 1440) + " days ago";
     return `<h2 class="sec">${open ? "Why not more" : "Why no trade"} <span class="count">· last hour</span></h2>
       <div class="card glass whycard" data-act="skips">${n ? `<div class="t2" style="margin-bottom:2px">${n} coin${n === 1 ? "" : "s"} skipped. Top reasons:</div>${skipCounts(s.last_hour, 3)}` : '<div class="t2">No coins reached the filters in the last hour. Nothing to skip, nothing to buy.</div>'}
-        <div class="row" style="min-height:40px"><div class="tx"><div class="t2">${last ? `Last buy: ${esc(last.symbol || last.mint.slice(0, 4))} · ${ago}` : "No trades yet"}</div></div><span class="ter">All skips ›</span></div></div>`;
+        <div class="row" style="min-height:40px"><div class="tx"><div class="t2">${last ? `Last buy: ${esc(last.symbol || last.mint.slice(0, 4))}${last.src === "gmgn_trend" ? " (trending 1h)" : last.src === "gmgn_hot" ? " (hot 5m)" : ""} · ${ago}` : "No trades yet"}</div></div><span class="ter">All skips ›</span></div>
+        ${scoutLine(s.scout)}</div>`;
   }
   function viewSkips() {
     const s = S.files["skips"];
     if (!s) return `<h1 class="title">Skips</h1>${s === undefined ? sk(200) : '<div class="empty"><b>No skip log yet</b>Every coin the bots look at but do not buy shows up here.</div>'}`;
     return `<h1 class="title">Skips</h1><div class="card" style="margin-bottom:12px"><div class="grp" style="margin:0 0 4px">Last hour</div>${skipCounts(s.last_hour, 8)}</div>
       <div class="card" style="margin-bottom:12px"><div class="grp" style="margin:0 0 4px">Tonight (since ${hm(s.night_start)})</div>${skipCounts(s.tonight, 12)}</div>
-      <div class="grp">Recent skipped coins</div>${s.recent.length ? `<div class="list">${s.recent.map((r) => `<div class="row" data-act="skip" data-mint="${esc(r.mint)}"><div class="tx"><div class="t1">${sym(r.symbol, r.mint)} <span class="mut" style="font-size:13px">${esc(r.bot)}${r.mode === "starship" ? " · ✦" : ""}</span></div>
+      <div class="grp">Recent skipped coins</div>${s.recent.length ? `<div class="list">${s.recent.map((r) => `<div class="row" data-act="skip" data-mint="${esc(r.mint)}"><div class="tx"><div class="t1">${sym(r.symbol, r.mint)} <span class="mut" style="font-size:13px">${esc(r.bot)}${r.mode === "starship" ? " · ✦" : ""}</span>${srcTag(r.src)}</div>
         <div class="t2">${esc(r.reasons.map((x) => x.text).slice(0, 2).join(" · "))} · ${hm(r.ts)}</div></div><span class="ter">›</span></div>`).join("")}</div>` : '<div class="empty">No coins skipped in the last 24 h</div>'}
       <div class="t2" style="padding:12px 4px">Kept ${s.keep_days} days · 🛡️ = rug-safety filter (kept strict)</div>`;
   }
@@ -655,7 +664,7 @@
   function skipActRow(r) {
     const x = r.reasons[0] || {}, more = r.reasons.length > 1 ? ` +${r.reasons.length - 1}` : "";
     return `<div class="row" style="min-height:44px" data-act="skip" data-mint="${esc(r.mint)}"><div class="ic" style="color:#8e8e93;opacity:.7">·</div>
-      <div class="tx"><div class="t1" style="font-size:15px">${sym(r.symbol, r.mint)} <span class="mut" style="font-size:13px">${esc(x.label || "")}${r.mode === "starship" ? " · ✦" : ""}${r.smart ? " · 🧠 smart money" : ""}</span></div>
+      <div class="tx"><div class="t1" style="font-size:15px">${sym(r.symbol, r.mint)} <span class="mut" style="font-size:13px">${esc(x.label || "")}${r.mode === "starship" ? " · ✦" : ""}${r.smart ? " · 🧠 smart money" : ""}</span>${srcTag(r.src)}</div>
       <div class="t2">${esc(x.text || "")}${more} · ${hm(r.ts)}</div></div><div class="rv"><span class="mut">Skipped</span></div></div>`;
   }
   // Trades tab (MEM-24): closed trades only, from replay/index (pnl_usd = the corrected realized P&L). All: |P&L| desc; Wins: best first; Losses: worst first.
@@ -675,7 +684,7 @@
     const chip = (k, l, n) => `<button class="trchip${f === k ? " on" : ""}" data-act="trf" data-f="${k}">${l} <i>${n}</i></button>`;
     const row = (t) => { const up = t.pnl_usd >= 0, sy = t.symbol || String(t.mint || "").slice(0, 4);
       return `<div class="row trrow" data-act="coin" data-mint="${esc(t.mint)}"><div class="ic" style="color:${up ? "#ff9752" : "#ff5c7a"}">${esc(sy.slice(0, 1))}</div>
-        <div class="tx"><div class="t1">${esc(sy)}${t.starship ? ` <span class="tag ss">${STAR}</span>` : ""}${reTag(t)}</div><div class="t2">${trWhen.format(new Date(t.t_close * 1000))} · held ${trDur(t.t_close - t.t_open)} · ${money(t.size, 0)} in</div><div class="t2 trwhy">${esc(t.reason || "closed")}</div></div>
+        <div class="tx"><div class="t1">${esc(sy)}${t.starship ? ` <span class="tag ss">${STAR}</span>` : ""}${reTag(t)}${srcTag(t.src)}</div><div class="t2">${trWhen.format(new Date(t.t_close * 1000))} · held ${trDur(t.t_close - t.t_open)} · ${money(t.size, 0)} in</div><div class="t2 trwhy">${esc(t.reason || "closed")}</div></div>
         <div class="rv"><b class="${up ? "up" : "down"}">${trSigned(t.pnl_usd)}</b><small class="${up ? "up" : "down"}">${t.pnl_pct != null ? (t.pnl_pct >= 0 ? "+" : "") + Math.round(t.pnl_pct) + "%" : ""}</small></div></div>`; };
     const body = list.length ? `<div class="list">${list.map(row).join("")}</div>` : `<div class="empty"><b>${all.length ? "None here yet" : "No closed trades yet"}</b>${all.length ? (f === "wins" ? "No winning trades in the last 7 days." : "No losing trades in the last 7 days.") : "Trades appear here when a position is closed with a realized win or loss."}</div>`;
     return `<h1 class="title">Trades</h1><div class="trsum"><span>${all.length} closed · ${wr}% won</span><b class="${net >= 0 ? "up" : "down"}">${all.length ? trSigned(net) : "–"}</b></div>
@@ -699,7 +708,7 @@
     const net = all.reduce((x, t) => x + t.pnl_usd, 0);
     const row = (t) => { const up = t.pnl_usd >= 0, sy = t.symbol || String(t.mint || "").slice(0, 4);
       return `<button class="hbtr" data-act="rpid" data-id="${t.id}" aria-label="Replay ${esc(sy)}"><span class="ic" style="color:${up ? "#ff9752" : "#ff5c7a"}">${esc(sy.slice(0, 1))}</span>
-        <span class="tx"><span class="t1">${esc(sy)}${t.starship ? ` <span class="tag ss">${STAR}</span>` : ""}${reTag(t)}</span><span class="t2">${trWhen.format(new Date(t.t_close * 1000))} · held ${trDur(t.t_close - t.t_open)}</span></span>
+        <span class="tx"><span class="t1">${esc(sy)}${t.starship ? ` <span class="tag ss">${STAR}</span>` : ""}${reTag(t)}${srcTag(t.src)}</span><span class="t2">${trWhen.format(new Date(t.t_close * 1000))} · held ${trDur(t.t_close - t.t_open)}</span></span>
         <span class="rv"><b class="${up ? "up" : "down"}">${trSigned(t.pnl_usd)}</b><small class="go">Replay ›</small></span></button>`; };
     return `<div class="hbt">${head(all.length, net)}<div class="hbtl">${all.slice(0, 5).map(row).join("")}</div>
       <div class="hbtf"><button data-act="replay">See the whole night</button><button data-act="tab" data-tab="activity">${all.length > 5 ? `All ${all.length} trades ›` : "Trades tab ›"}</button></div></div>`;

@@ -269,3 +269,5 @@ html.tg-fs .yo-fsbtn{color:var(--gold)}
 .rppad{height:40px}
 .rpmore.open span{display:inline-block;transform:rotate(180deg)}
 .rpwc,.rpstep{opacity:1}.rpwc .wgo{font-size:22px}
+/* v32 trending-scout source tag */
+.tag.src{background:rgba(226,195,141,.16);color:#e2c38c;margin-left:6px}

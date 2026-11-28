@@ -26,7 +26,8 @@ const Replay = (() => {
   const botName = (n) => ({ scanner: "Scanner", analyst: "Analyst", brain: "Brain", executor: "Executor", risk: "Risk", desk: "Desk" }[n] || n);
   const KC = { buy: "#f7c967", tp: "#f7cc6e", trail: "#e0bd82", stop: "#ff4d6d", manual: "#ddb775", exit: "#ddb775", moonbag_on: "#e2c38c", moonbag: "#e2c38c", breakeven: "#ffd60a" };
   const KL = { buy: "BUY", tp: "TP", trail: "TRAIL", stop: "STOP", manual: "EXIT", exit: "EXIT", moonbag_on: "MOON", breakeven: "BE" };
-  const SRC = { migration: "migration feed", near_grad: "near-graduation feed", x_trend: "X trend", jup_recent: "Jupiter feed", launchlab: "LaunchLab", smart_money: "smart-money wallets", helius_pool: "new-pool stream" };
+  const SRC = { migration: "migration feed", near_grad: "near-graduation feed", x_trend: "X trend", jup_recent: "Jupiter feed", launchlab: "LaunchLab", smart_money: "smart-money wallets", helius_pool: "new-pool stream", gmgn_trend: "trending list (1h)", gmgn_hot: "hot list (5m)" };
+  const srcTag = (s) => (s === "gmgn_trend" ? ' <span class="tag src">TREND 1H</span>' : s === "gmgn_hot" ? ' <span class="tag src">HOT 5M</span>' : "");
   const SELL = new Set(["tp", "trail", "stop", "manual", "exit", "moonbag"]);
   const rr = (g, x, y, w, h, r) => { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); };
 
@@ -112,7 +113,7 @@ const Replay = (() => {
         <div class="wn">${w.n ? `${w.n} trade${w.n > 1 ? "s" : ""} · ${w.done ? `<b class="${w.net >= 0 ? "up" : "down"}">${signed(w.net)}</b> · ${w.wins} won · ${w.loss} lost` : "in progress"}` : "no trades"}</div><span class="wgo">›</span></button>`).join("")}</div>
       <h3 class="rph">A trade</h3>
       <div class="rptl glass">${trades.map((t) => { const open = !t.t_close, up = (t.pnl_usd || 0) >= 0;
-        return `<button class="rptr" data-rp="trade" data-id="${t.id}"><div class="ic">${esc((t.symbol || "?").slice(0, 1))}</div><div class="tx"><div class="t1">${esc(t.symbol || t.mint.slice(0, 4))}${t.starship ? ' <span class="tag ss">✦</span>' : ""}${(t.reentry || t.flag === 'reentry') ? ' <span class="tag re">Re-entry</span>' : ""}${open ? ' <span class="tag live">OPEN</span>' : ""}</div>
+        return `<button class="rptr" data-rp="trade" data-id="${t.id}"><div class="ic">${esc((t.symbol || "?").slice(0, 1))}</div><div class="tx"><div class="t1">${esc(t.symbol || t.mint.slice(0, 4))}${t.starship ? ' <span class="tag ss">✦</span>' : ""}${srcTag(t.src)}${(t.reentry || t.flag === 'reentry') ? ' <span class="tag re">Re-entry</span>' : ""}${open ? ' <span class="tag live">OPEN</span>' : ""}</div>
           <div class="t2">${stamp(t.t_open)} ${zone(t.t_open)} · ${open ? "holding" : dur(t.t_close - t.t_open)} · ${money(t.size, 0)} in${t.reason ? " · " + esc(t.reason) : ""}</div></div>
           <div class="rv">${open ? "" : `<b class="${up ? "up" : "down"}">${signed(t.pnl_usd)}</b><small class="${up ? "up" : "down"}">${pct(t.pnl_pct, 0)}</small>`}</div><span class="wgo">›</span></button>`; }).join("")}</div></div>`;
   }
@@ -125,7 +126,7 @@ const Replay = (() => {
     if (!D) { root.innerHTML = bar("Trade", "", "back") + `<div class="rpscroll"><div class="rpempty2"><b>This trade isn't published</b>It is too old or the desk hasn't published it yet.</div></div>`; return; }
     prep(D); R.D = D; R.t0 = D.w0; R.t1 = D.w1; R.pos = D.w1;
     const events = D._steps.filter((s) => KL[s.kind] || s.kind === "moonbag" || s.kind === "result");
-    root.innerHTML = bar(D.symbol || "Trade", `${stamp(D.t_open)} ${zone(D.t_open)}${D.t_close ? "" : " · still open"}${D.starship ? " · ✦" : ""}${(D.reentry || D.flag === "reentry") ? " · Re-entry" : ""}`, "back") + `<div class="rpscroll" id="rpscroll">
+    root.innerHTML = bar(D.symbol || "Trade", `${stamp(D.t_open)} ${zone(D.t_open)}${D.t_close ? "" : " · still open"}${D.starship ? " · ✦" : ""}${D.src === "gmgn_trend" ? " · trending 1h" : D.src === "gmgn_hot" ? " · hot 5m" : ""}${(D.reentry || D.flag === "reentry") ? " · Re-entry" : ""}`, "back") + `<div class="rpscroll" id="rpscroll">
       ${tradeSummary(D)}
       <div class="rps-chart"><canvas id="rpc" aria-label="Price chart"></canvas></div>
       <div class="rps-read" id="rpRead"></div>
@@ -267,7 +268,7 @@ const Replay = (() => {
     const row = (k, v) => `<div><span>${k}</span><b>${v}</b></div>`;
     return `<div class="rpsumc ${up ? "win" : "loss"}"><div class="sh1">${open ? "So far" : "Result"}</div><div class="sbig ${up ? "up" : "down"}">${signed(tot)}<small>${pct(pctv, 1)}</small></div>
       <div class="sgrid">${row("Entry", priceFmt(D.entry) + mm(D.entry))}${row(open ? "Now" : "Exit", priceFmt(ex) + mm(ex))}${row("Peak", `${priceFmt(pk)}${mm(pk)} <i class="up">${pct(100 * (pk / D.entry - 1), 0)}</i>`)}
-      ${row("Held", open ? dur(R.t1 - D.t_open) + " so far" : dur(D.t_close - D.t_open))}${row("Size", money(D.size, 2))}${row("Fees", fees ? money(fees, 2) : "–")}${D.reason ? row("Exit", esc(D.reason)) : ""}
+      ${row("Held", open ? dur(R.t1 - D.t_open) + " so far" : dur(D.t_close - D.t_open))}${row("Size", money(D.size, 2))}${row("Fees", fees ? money(fees, 2) : "–")}${D.reason ? row("Exit", esc(D.reason)) : ""}${SRC[D.src] ? row("Found via", esc(SRC[D.src])) : ""}
       ${after.length ? row("10 min later", pct(100 * (after[after.length - 1][1] / ex - 1), 0) + " vs exit") : ""}</div>
       </div>`;
   }
