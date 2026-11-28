@@ -78,6 +78,7 @@ li b{color:#ffffff}
 <li><b>Locking in:</b> once a coin is up <span class="n">30%</span>, the stop rises so you keep at least <span class="n">+10%</span>. At <span class="n">+40%</span> you keep at least <span class="n">+18%</span>.</li>
 <li><b>Going nowhere:</b> after <span class="n">3 h</span> with less than <span class="n">5%</span> gain, it sells and moves on.</li>
 <li>If the two price sources disagree, the stop uses the <b>lower, fresh price</b>. Better safe than sorry.</li>
+<li><b>Re-entry:</b> after a sell that wasn't a rug or a liquidity pull, Yobel keeps watching the coin for <span class="n">90 s</span> on the same fast price feed (no extra browser tab). If the price reclaims the buy level by <span class="n">2%</span> with an <span class="n">8%</span> bounce off the post-sell low, holds that level for <span class="n">5 s</span>, 5-minute volume isn't falling, and the usual rug checks still pass, it can buy once more. After a take-profit, trail, or a winning stop, only if the move is still going. A coin that failed a rug check (for example a dev sale) is never bought again that night. The new trade is tagged <b>Re-entry</b>.</li>
 </ul></div></details>
 
 <details><summary><span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v9M9.5 10c0-1.1 1-1.8 2.5-1.8s2.5.7 2.5 1.8-1 1.5-2.5 1.9-2.5.8-2.5 1.9 1 1.8 2.5 1.8 2.5-.7 2.5-1.8"/></svg></span><span>Taking profit<small>How wins are locked in</small></span><span class="chev">⌄</span></summary><div class="body"><ul>

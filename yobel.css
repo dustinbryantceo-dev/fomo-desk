@@ -63,6 +63,9 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opa
 .tag.sell{color:#f1e9da;background:rgba(219,180,112,.2)}
 .tag.tp{color:#2a1c04;background:linear-gradient(90deg,#ffe3a0,#f5c76b)}
 .tag.ss{color:#2a1c04;background:linear-gradient(135deg,#ffe3a0,#f5c76b 60%,#c8921f);margin-right:4px;box-shadow:0 0 12px -2px rgba(219,180,112,.8)}
+.tag.re{color:#d9f4ff;background:linear-gradient(135deg,rgba(80,180,220,.4),rgba(80,140,200,.28));margin-right:4px}
+.trrow .tag.re{font-size:10px;padding:0 6px;min-height:0;line-height:16px;vertical-align:1px;margin-left:4px}
+
 .tag.stop{background:var(--red)}
 .up{color:var(--gold)}.down{color:var(--red)}
 .tval.up{color:var(--gold)}

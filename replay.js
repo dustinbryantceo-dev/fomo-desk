@@ -112,7 +112,7 @@ const Replay = (() => {
         <div class="wn">${w.n ? `${w.n} trade${w.n > 1 ? "s" : ""} · ${w.done ? `<b class="${w.net >= 0 ? "up" : "down"}">${signed(w.net)}</b> · ${w.wins} won · ${w.loss} lost` : "in progress"}` : "no trades"}</div><span class="wgo">›</span></button>`).join("")}</div>
       <h3 class="rph">A trade</h3>
       <div class="rptl glass">${trades.map((t) => { const open = !t.t_close, up = (t.pnl_usd || 0) >= 0;
-        return `<button class="rptr" data-rp="trade" data-id="${t.id}"><div class="ic">${esc((t.symbol || "?").slice(0, 1))}</div><div class="tx"><div class="t1">${esc(t.symbol || t.mint.slice(0, 4))}${t.starship ? ' <span class="tag ss">✦</span>' : ""}${open ? ' <span class="tag live">OPEN</span>' : ""}</div>
+        return `<button class="rptr" data-rp="trade" data-id="${t.id}"><div class="ic">${esc((t.symbol || "?").slice(0, 1))}</div><div class="tx"><div class="t1">${esc(t.symbol || t.mint.slice(0, 4))}${t.starship ? ' <span class="tag ss">✦</span>' : ""}${(t.reentry || t.flag === 'reentry') ? ' <span class="tag re">Re-entry</span>' : ""}${open ? ' <span class="tag live">OPEN</span>' : ""}</div>
           <div class="t2">${stamp(t.t_open)} ${zone(t.t_open)} · ${open ? "holding" : dur(t.t_close - t.t_open)} · ${money(t.size, 0)} in${t.reason ? " · " + esc(t.reason) : ""}</div></div>
           <div class="rv">${open ? "" : `<b class="${up ? "up" : "down"}">${signed(t.pnl_usd)}</b><small class="${up ? "up" : "down"}">${pct(t.pnl_pct, 0)}</small>`}</div><span class="wgo">›</span></button>`; }).join("")}</div></div>`;
   }
@@ -125,7 +125,7 @@ const Replay = (() => {
     if (!D) { root.innerHTML = bar("Trade", "", "back") + `<div class="rpscroll"><div class="rpempty2"><b>This trade isn't published</b>It is too old or the desk hasn't published it yet.</div></div>`; return; }
     prep(D); R.D = D; R.t0 = D.w0; R.t1 = D.w1; R.pos = D.w1;
     const events = D._steps.filter((s) => KL[s.kind] || s.kind === "moonbag" || s.kind === "result");
-    root.innerHTML = bar(D.symbol || "Trade", `${stamp(D.t_open)} ${zone(D.t_open)}${D.t_close ? "" : " · still open"}${D.starship ? " · ✦" : ""}`, "back") + `<div class="rpscroll" id="rpscroll">
+    root.innerHTML = bar(D.symbol || "Trade", `${stamp(D.t_open)} ${zone(D.t_open)}${D.t_close ? "" : " · still open"}${D.starship ? " · ✦" : ""}${(D.reentry || D.flag === "reentry") ? " · Re-entry" : ""}`, "back") + `<div class="rpscroll" id="rpscroll">
       ${tradeSummary(D)}
       <div class="rps-chart"><canvas id="rpc" aria-label="Price chart"></canvas></div>
       <div class="rps-read" id="rpRead"></div>
@@ -254,7 +254,7 @@ const Replay = (() => {
     else if (s.kind === "result") { title = `Closed · ${D.pnl_usd != null ? signed(D.pnl_usd) : ""}${D.pnl_pct != null ? " (" + pct(D.pnl_pct, 0) + ")" : ""}`; det = `Held ${dur(D.t_close - D.t_open)}${D.reason ? " · exit: " + esc(D.reason) : ""}`; }
     return `<div class="rpstep" data-i="${i}" data-t="${s.ts}" style="--c:${col}"><i class="dot"></i><div class="sb"><div class="sh"><span class="bn">${esc(botName(s.bot))}</span><span class="st">${clock(s.ts)}</span></div><div class="stt">${title}</div><div class="det">${det}</div></div></div>`;
   }
-  const winCardHtml = (t, i) => `<button class="rpwc" data-i="${i}" data-rp="trade" data-id="${t.id}"><div class="sb"><div class="sh"><span class="bn">${esc(t.symbol || t.mint.slice(0, 4))}${t.starship ? " ✦" : ""}</span><span class="st">${hhmm(t.t_open)}${t.t_close ? " → " + hhmm(t.t_close) : ""}</span></div>
+  const winCardHtml = (t, i) => `<button class="rpwc" data-i="${i}" data-rp="trade" data-id="${t.id}"><div class="sb"><div class="sh"><span class="bn">${esc(t.symbol || t.mint.slice(0, 4))}${t.starship ? " ✦" : ""}${(t.reentry || t.flag === "reentry") ? " · Re-entry" : ""}</span><span class="st">${hhmm(t.t_open)}${t.t_close ? " → " + hhmm(t.t_close) : ""}</span></div>
     <div class="stt">Bought ${money(t.size, 0)}</div><div class="det"><span class="res">${t.t_close ? `<b class="${(t.pnl_usd || 0) >= 0 ? "up" : "down"}">${signed(t.pnl_usd)} (${pct(t.pnl_pct, 0)})</b> · ${esc(t.reason || "")} · ${dur(t.t_close - t.t_open)}` : "still holding"}</span></div></div><span class="wgo">›</span></button>`;
 
   function tradeSummary(D) {
