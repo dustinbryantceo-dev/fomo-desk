@@ -26,8 +26,8 @@ const Replay = (() => {
   const botName = (n) => ({ scanner: "Scanner", analyst: "Analyst", brain: "Brain", executor: "Executor", risk: "Risk", desk: "Desk" }[n] || n);
   const KC = { buy: "#f7c967", tp: "#f7cc6e", trail: "#e0bd82", stop: "#ff4d6d", manual: "#ddb775", exit: "#ddb775", moonbag_on: "#e2c38c", moonbag: "#e2c38c", breakeven: "#ffd60a" };
   const KL = { buy: "BUY", tp: "TP", trail: "TRAIL", stop: "STOP", manual: "EXIT", exit: "EXIT", moonbag_on: "MOON", breakeven: "BE" };
-  const SRC = { migration: "migration feed", near_grad: "near-graduation feed", x_trend: "X trend", jup_recent: "Jupiter feed", launchlab: "LaunchLab", smart_money: "smart-money wallets", helius_pool: "new-pool stream", gmgn_trend: "trending list (1h)", gmgn_hot: "hot list (5m)" };
-  const srcTag = (s) => (s === "gmgn_trend" ? ' <span class="tag src">TREND 1H</span>' : s === "gmgn_hot" ? ' <span class="tag src">HOT 5M</span>' : "");
+  const SRC = { migration: "migration feed", near_grad: "near-graduation feed", x_trend: "X trend", jup_recent: "Jupiter feed", launchlab: "LaunchLab", smart_money: "smart-money wallets", helius_pool: "new-pool stream", gmgn_trend: "trending list (1h)", gmgn_hot: "hot list (5m / searched)" };
+  const srcTag = (s) => (s === "gmgn_trend" ? ' <span class="tag src">TREND 1H</span>' : s === "gmgn_hot" ? ' <span class="tag src">HOT</span>' : "");
   const SELL = new Set(["tp", "trail", "stop", "manual", "exit", "moonbag"]);
   const rr = (g, x, y, w, h, r) => { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); };
 
@@ -126,7 +126,7 @@ const Replay = (() => {
     if (!D) { root.innerHTML = bar("Trade", "", "back") + `<div class="rpscroll"><div class="rpempty2"><b>This trade isn't published</b>It is too old or the desk hasn't published it yet.</div></div>`; return; }
     prep(D); R.D = D; R.t0 = D.w0; R.t1 = D.w1; R.pos = D.w1;
     const events = D._steps.filter((s) => KL[s.kind] || s.kind === "moonbag" || s.kind === "result");
-    root.innerHTML = bar(D.symbol || "Trade", `${stamp(D.t_open)} ${zone(D.t_open)}${D.t_close ? "" : " · still open"}${D.starship ? " · ✦" : ""}${D.src === "gmgn_trend" ? " · trending 1h" : D.src === "gmgn_hot" ? " · hot 5m" : ""}${(D.reentry || D.flag === "reentry") ? " · Re-entry" : ""}`, "back") + `<div class="rpscroll" id="rpscroll">
+    root.innerHTML = bar(D.symbol || "Trade", `${stamp(D.t_open)} ${zone(D.t_open)}${D.t_close ? "" : " · still open"}${D.starship ? " · ✦" : ""}${D.src === "gmgn_trend" ? " · trending 1h" : D.src === "gmgn_hot" ? " · hot list" : ""}${(D.reentry || D.flag === "reentry") ? " · Re-entry" : ""}`, "back") + `<div class="rpscroll" id="rpscroll">
       ${tradeSummary(D)}
       <div class="rps-chart"><canvas id="rpc" aria-label="Price chart"></canvas></div>
       <div class="rps-read" id="rpRead"></div>

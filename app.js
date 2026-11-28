@@ -357,7 +357,7 @@
     return `<div class="frow ${cls}" data-act="${k === "rejected" ? "audit" : "coin"}" data-mint="${esc(r.mint)}"><i></i><span class="ft trunc"><b>${esc(r.title)}</b> <span class="mut">${esc(r.subtitle || "")}</span></span><span class="fv">${esc(k === "rejected" ? "skip" : String(r.value || "").split(" · ")[0])}</span><span class="fts">${hm(r.ts)}</span></div>`;
   }
   // where a coin came from: the trending scout's two lists (gmgn.py; tags gmgn_trend / gmgn_hot)
-  function srcTag(s) { return s === "gmgn_trend" ? '<span class="tag src">TREND 1H</span>' : s === "gmgn_hot" ? '<span class="tag src">HOT 5M</span>' : ""; }
+  function srcTag(s) { return s === "gmgn_trend" ? '<span class="tag src">TREND 1H</span>' : s === "gmgn_hot" ? '<span class="tag src">HOT</span>' : ""; }
   function reTag(x) { return (x && (x.reentry || x.flag === "reentry")) ? '<span class="tag re">Re-entry</span>' : ""; }
   function posCard(p) {
     const L = posLive(p), upp = (L.chg || 0) >= 0;
@@ -607,7 +607,8 @@
   function scoutLine(sc) {
     const t = (sc && sc.gmgn_trend) || {}, h = (sc && sc.gmgn_hot) || {}, n = (t.admitted || 0) + (h.admitted || 0);
     if (!sc) return "";
-    return `<div class="t2" style="padding:2px 0 8px">Trending scout: ${n ? `${n} coin${n === 1 ? "" : "s"} sent to the bots this hour (${(t.passed || 0) + (h.passed || 0)} passed the scanner)` : "watching the trending lists, nothing sent this hour"}</div>`;
+    const mode = sc.mode && sc.mode !== "off" ? `<div class="t2" style="padding:2px 0 4px">🎯 Scout-only mode: only coins from the trending scout can be bought${sc.held ? ` · ${sc.held} coin${sc.held === 1 ? "" : "s"} from other feeds held back this hour` : ""}</div>` : "";
+    return mode + `<div class="t2" style="padding:2px 0 8px">Trending scout: ${n ? `${n} coin${n === 1 ? "" : "s"} sent to the bots this hour (${(t.passed || 0) + (h.passed || 0)} passed the scanner)` : "watching the trending lists, nothing sent this hour"}</div>`;
   }
   function whyCard(open) {
     const s = S.files["skips"]; if (!s || !s.last_hour) return "";
@@ -616,7 +617,7 @@
     const ago = m == null ? "" : m < 60 ? Math.round(m) + " min ago" : m < 2880 ? (m / 60).toFixed(m < 600 ? 1 : 0) + " h ago" : Math.round(m / 1440) + " days ago";
     return `<h2 class="sec">${open ? "Why not more" : "Why no trade"} <span class="count">· last hour</span></h2>
       <div class="card glass whycard" data-act="skips">${n ? `<div class="t2" style="margin-bottom:2px">${n} coin${n === 1 ? "" : "s"} skipped. Top reasons:</div>${skipCounts(s.last_hour, 3)}` : '<div class="t2">No coins reached the filters in the last hour. Nothing to skip, nothing to buy.</div>'}
-        <div class="row" style="min-height:40px"><div class="tx"><div class="t2">${last ? `Last buy: ${esc(last.symbol || last.mint.slice(0, 4))}${last.src === "gmgn_trend" ? " (trending 1h)" : last.src === "gmgn_hot" ? " (hot 5m)" : ""} · ${ago}` : "No trades yet"}</div></div><span class="ter">All skips ›</span></div>
+        <div class="row" style="min-height:40px"><div class="tx"><div class="t2">${last ? `Last buy: ${esc(last.symbol || last.mint.slice(0, 4))}${last.src === "gmgn_trend" ? " (trending 1h)" : last.src === "gmgn_hot" ? " (hot list)" : ""} · ${ago}` : "No trades yet"}</div></div><span class="ter">All skips ›</span></div>
         ${scoutLine(s.scout)}</div>`;
   }
   function viewSkips() {
