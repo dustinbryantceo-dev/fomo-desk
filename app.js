@@ -483,6 +483,37 @@
   // ---------- Yobel: trade effects, from diffing activity rows + positions between polls ----------
   // buy -> violet pulse; winning close (take profit, or a stop / exit in profit) -> gold shofar burst + gold edge; loss -> rose pulse + shake; sell -> violet ring
   const FX = { seen: null, pos: null, queue: [] };
+  // ---------- trade sounds (mp3, sounds/): buy.mp3 on a new buy, win.mp3 on a take profit or a close in profit, loss.mp3 on a close at a loss ----------
+  // Driven only by fxDiff's NEW events (the first snapshot only seeds the known ids, so opening the app is silent), each event once, never while the
+  // app is hidden, never for an event older than 2 min (no stale burst after the phone wakes up). On / off: Account -> Sound -> Trade sounds (default on).
+  const SFX = { files: { buy: "sounds/buy.mp3", win: "sounds/win.mp3", loss: "sounds/loss.mp3" }, el: {}, unlocked: false, busy: false };
+  const sfxOn = () => localStorage.getItem("desk.sfx") !== "0";
+  function sfxLoad() { for (const [k, u] of Object.entries(SFX.files)) if (!SFX.el[k]) { try { const a = new Audio(); a.preload = "auto"; a.src = u; a.load(); SFX.el[k] = a; } catch {} } }
+  function sfxUnlock() {      // first tap / touch: a silent play+pause of each clip lets iOS / Chrome play them later without a gesture
+    sfxLoad(); if (SFX.unlocked || SFX.busy) return; SFX.busy = true;
+    Promise.all(Object.values(SFX.el).map((a) => { try { a.muted = true; const p = a.play(); const back = (ok) => { try { a.pause(); a.currentTime = 0; } catch {} a.muted = false; return ok; };
+      return p && p.then ? p.then(() => back(true), () => back(false)) : Promise.resolve(back(true)); } catch { a.muted = false; return Promise.resolve(false); } }))
+      .then((rs) => { SFX.unlocked = rs.length > 0 && rs.every(Boolean); SFX.busy = false; }, () => { SFX.busy = false; });
+  }
+  ["pointerdown", "touchstart", "click"].forEach((ev) => addEventListener(ev, sfxUnlock, { passive: true }));
+  sfxLoad();
+  function sfxPlay(k, force) {
+    if (!force && (!sfxOn() || document.hidden)) return;
+    const a = SFX.el[k]; if (!a) return;
+    try { a.muted = false; a.currentTime = 0; const p = a.play(); if (p && p.catch) p.catch(() => {}); } catch {}
+  }
+  function sfxKind(e) {       // event -> clip: buy / win / loss / null
+    if (e.kind === "buy") return "buy";
+    if (e.kind === "tp") return "win";
+    if (e.kind === "stop" || e.kind === "sell") return e.sgn === "+" ? "win" : e.sgn === "-" ? "loss" : null;
+    return null;
+  }
+  function sfxEvents(out, nowS) {
+    const ks = [];
+    for (const e of out) { if (e.ts && (nowS || Date.now() / 1000) - e.ts > 120) continue; const k = sfxKind(e); if (k && !ks.includes(k)) ks.push(k); }
+    ks.slice(0, 3).forEach((k, i) => setTimeout(() => sfxPlay(k), i * 900));
+    return ks;
+  }
   function fxDiff(state, act) {
     const rows = (act && act.rows) || [], pos = Object.fromEntries(((state && state.positions) || []).map((p) => [p.mint, p]));
     if (!act) return;                                    // activity not loaded yet: diff on the next poll
@@ -491,7 +522,7 @@
     for (const r of rows.slice().reverse()) {
       if (FX.seen.has(r.id)) continue; FX.seen.add(r.id);
       const kind = r.kind === "bought" ? "buy" : r.kind === "stopped" ? "stop" : r.kind === "sold" ? (isTP(r) ? "tp" : "sell") : null;
-      if (kind) { out.push({ kind, mint: r.mint, aid: r.id, win: (r.kind === "sold" || r.kind === "stopped") && !/^-/.test(String(r.value || "")) }); hit.add(kind + r.mint); }
+      if (kind) { out.push({ kind, mint: r.mint, aid: r.id, ts: r.ts, sgn: String(r.value || "").trim().charAt(0), win: (r.kind === "sold" || r.kind === "stopped") && !/^-/.test(String(r.value || "")) }); hit.add(kind + r.mint); }
     }
     for (const [m, p] of Object.entries(pos)) {
       const o = FX.pos[m];
@@ -499,6 +530,7 @@
       else if (o && !o.tp_done && p.tp_done && !hit.has("tp" + m)) out.push({ kind: "tp", mint: m });
     }
     FX.pos = pos; FX.queue.push(...out);
+    try { sfxEvents(out); } catch {}
   }
   function fxPlay() {
     if (!FX.queue.length) return;
@@ -858,7 +890,7 @@
       ${S.tg ? `<div class="grp">Home Screen</div>${tgHomeRow()}` : ""}
       <div class="yoabout"><div class="yh"><img src="icons/icon-192.png" alt=""><div><b>Yobel</b><div class="yt">Jubilee · the year debts were cancelled</div></div></div>
         <p>Yobel is Hebrew for Jubilee: the year debts were cancelled and people went free, announced with the blast of a ram's horn, the shofar. This desk is for the late-night, early-morning grinder making something out of nothing. When a trade closes in profit, the horn sounds.</p></div>
-      <div class="grp">Sound</div><div class="list plain"><button class="row" data-act="yosound" style="width:100%;text-align:left"><div class="tx"><div class="t1">Shofar on a win</div><div class="t2">A soft horn when a trade closes in profit · off by default</div></div><span class="switch ${window.Yobel && Yobel.soundOn() ? "on" : ""}"></span></button></div>
+      <div class="grp">Sound</div><div class="list plain"><button class="row" data-act="sfx" style="width:100%;text-align:left"><div class="tx"><div class="t1">Trade sounds</div><div class="t2">A sound for every buy, win and loss while the app is open · on by default</div></div><span class="switch ${sfxOn() ? "on" : ""}"></span></button><button class="row" data-act="sfxtest" style="width:100%;text-align:left"><div class="tx"><div class="t1">Play test sounds</div><div class="t2">Buy, then win, then loss</div></div><span class="ter">›</span></button><button class="row" data-act="yosound" style="width:100%;text-align:left"><div class="tx"><div class="t1">Shofar on a win</div><div class="t2">A soft horn when a trade closes in profit · off by default</div></div><span class="switch ${window.Yobel && Yobel.soundOn() ? "on" : ""}"></span></button></div>
       <div class="grp">Guide</div><div class="list plain"><button class="row" data-act="guide" style="width:100%;text-align:left"><div class="tx"><div class="t1">Yobel — how it works</div><div class="t2">The 5 bots, safety rules and Starship, in plain English</div></div><span class="ter">›</span></button></div>
       <div class="grp">Effects</div><div class="list plain"><button class="row" data-act="fxdemo" style="width:100%;text-align:left"><div class="tx"><div class="t1">Trade effects</div><div class="t2">Preview buy, take profit, stop loss and exit on Home · no trade</div></div><span class="ter">›</span></button></div>
       <div class="grp">Notifications</div><div class="list plain">
@@ -979,6 +1011,8 @@
     else if (act === "closesheet") closeSheet();
     else if (act === "fxdemo") fxDemo();
     else if (act === "fs") { const r = window.Yobel ? Yobel.fullscreen() : "unsupported"; if (r === "unsupported") toast("On iPhone: tap Share, then Add to Home Screen, for full screen"); }
+    else if (act === "sfx") { localStorage.setItem("desk.sfx", sfxOn() ? "0" : "1"); sfxUnlock(); if (sfxOn()) sfxPlay("buy", true); render(true); }
+    else if (act === "sfxtest") { sfxUnlock(); ["buy", "win", "loss"].forEach((k, i) => setTimeout(() => sfxPlay(k, true), i * 1100)); }
     else if (act === "yosound") { if (window.Yobel) { Yobel.setSound(!Yobel.soundOn()); render(true); } }
     else if (act === "mode") openMode(t.dataset.m);
     else if (act === "replay") Replay.open();

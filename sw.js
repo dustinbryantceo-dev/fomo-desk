@@ -1,6 +1,6 @@
 // sw.js - app shell for the home-screen app. Network first (a new deploy shows at once), cache as fallback.
 // Never caches the encrypted desk data (raw.githubusercontent.com): stale numbers must look stale.
-const CACHE = "desk-shell-v34-yobel";
+const CACHE = "desk-shell-v35-yobel";
 const SHELL = ["./", "index.html", "app.css", "app.js", "chart.js", "replay.js", "yobel.css", "yobel.js", "galaxy.js", "desk-crypto.js", "manifest.json", "icons/apple-touch-icon.png", "icons/icon-192.png", "icons/mark.webp"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
@@ -8,6 +8,7 @@ self.addEventListener("message", (e) => { if (e.data === "SKIP_WAITING") self.sk
 self.addEventListener("fetch", (e) => {
   const u = new URL(e.request.url);
   if (u.origin !== location.origin || e.request.method !== "GET") return;
+  if (u.pathname.includes("/sounds/")) return;      // mp3: native handling (iOS needs byte-range answers); the browser caches them itself
   // Bypass the HTTP cache (GitHub Pages max-age=600) so a new deploy is what the phone actually gets.
   // sw.js and ?ppver= probes are never cached: the app uses them to detect a newer shell.
   const bust = u.pathname.endsWith("/sw.js") || u.searchParams.has("ppver");
