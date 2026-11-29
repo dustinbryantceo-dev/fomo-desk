@@ -34,7 +34,15 @@
     if (S.ver[name] === v && S.files[name] !== undefined) return S.files[name];
     const w = await S.desk.get(name); S.files[name] = w.data; S.ver[name] = v; return w.data;
   }
+  // poll() never overlaps itself; resumePoll() is the instant refresh when the home-screen app comes back (>2 s since the last attempt)
+  let pollBusy = false, pollAt = 0;
   async function poll() {
+    if (pollBusy) return;
+    pollBusy = true; pollAt = Date.now();
+    try { await pollOnce(); } finally { pollBusy = false; }
+  }
+  function resumePoll() { if (!document.hidden && !pollBusy && Date.now() - pollAt > 2000) poll(); }
+  async function pollOnce() {
     try {
       const ix = await S.desk.latest();
       S.ix = ix; S.state = ix.state; S.lastIxT = ix.t; S.lastOk = Date.now(); S.err = null;
@@ -680,7 +688,7 @@
     if (ix === undefined) return `<h1 class="title">Trades</h1>${sk(60)}${sk(60)}${sk(60)}`;
     const all = ((ix && ix.trades) || []).filter((t) => t.t_close && t.pnl_usd != null && isFinite(t.pnl_usd));
     const f = trF(), wins = all.filter((t) => t.pnl_usd > 0), loss = all.filter((t) => t.pnl_usd < 0);
-    const list = f === "wins" ? wins.slice().sort((a, b) => b.pnl_usd - a.pnl_usd) : f === "losses" ? loss.slice().sort((a, b) => a.pnl_usd - b.pnl_usd) : all.slice().sort((a, b) => Math.abs(b.pnl_usd) - Math.abs(a.pnl_usd));
+    const list = (f === "wins" ? wins : f === "losses" ? loss : all).slice().sort((a, b) => (b.t_close || b.t_open || 0) - (a.t_close || a.t_open || 0));   // newest first
     const net = all.reduce((x, t) => x + t.pnl_usd, 0), wr = all.length ? Math.round(100 * wins.length / all.length) : 0;
     const chip = (k, l, n) => `<button class="trchip${f === k ? " on" : ""}" data-act="trf" data-f="${k}">${l} <i>${n}</i></button>`;
     const row = (t) => { const up = t.pnl_usd >= 0, sy = t.symbol || String(t.mint || "").slice(0, 4);
@@ -1759,7 +1767,9 @@
     setInterval(poll, POLL_S * 1000);
     lvStart();
     setInterval(() => { const g = $("#gaten"); if (g) g.textContent = Math.max(0, Math.ceil((S.retryAt - Date.now()) / 1000)); }, 1000);
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
+    document.addEventListener("visibilitychange", resumePoll);
+    addEventListener("pageshow", resumePoll);      // iOS home-screen apps: visibilitychange often does not fire on resume, pageshow / focus do
+    addEventListener("focus", resumePoll);
   }
   // test hook for screenshots only (Playwright sets window.__DESK_FIXTURE); never set in the real app
   function fixture(fx) {
