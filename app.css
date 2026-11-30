@@ -444,7 +444,7 @@ h2.sec .count{font-weight:450}
 .home{grid-template-areas:"hero" "bots" "pos" "frame" "trades" "xtr" "feed" "guide"}
 @media (min-width:900px){.home{grid-template-areas:"hero frame" "bots bots" "pos trades" "xtr trades" "feed trades" "guide trades"}}
 .guidev{position:fixed;inset:0;z-index:55;background:var(--bg);display:flex;flex-direction:column}
-.guidev .gbar{display:flex;align-items:center;gap:var(--sp-2);padding:calc(var(--st) + 6px) calc(12px + var(--sr)) 8px calc(12px + var(--sl));border-bottom:1px solid var(--card-b);background:rgba(14,11,7,.92)}
+.guidev .gbar{display:flex;align-items:center;gap:var(--sp-2);padding:calc(var(--st) + 6px) calc(12px + var(--sr)) 8px calc(12px + var(--sl));border-bottom:1px solid var(--card-b);background:rgba(10,12,16,.92)}
 .guidev .gbar b{flex:1;font:650 var(--fs-lg) var(--font)}
 .guidev .gbar a,.guidev .gbar button{color:var(--teal);font-size:var(--fs-md);min-height:44px;display:inline-flex;align-items:center;padding:0 6px}
 .guidev iframe{flex:1;width:100%;border:0;background:var(--bg)}
@@ -584,7 +584,7 @@ html.viewer .iconbtn[data-act="bots"]{display:none}
 body.rp-open{overflow:hidden}
 .rpv{position:fixed;inset:0;z-index:58;background:var(--bg);display:flex;flex-direction:column;animation:rpin .22s var(--ease)}
 @keyframes rpin{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
-.rpbar{display:flex;align-items:center;gap:8px;padding:calc(var(--st) + 6px) calc(10px + var(--sr)) 6px calc(10px + var(--sl));border-bottom:1px solid var(--card-b);background:rgba(14,11,7,.94);flex:none}
+.rpbar{display:flex;align-items:center;gap:8px;padding:calc(var(--st) + 6px) calc(10px + var(--sr)) 6px calc(10px + var(--sl));border-bottom:1px solid var(--card-b);background:rgba(10,12,16,.94);flex:none}
 .rpbk{min-width:64px;min-height:44px;display:inline-flex;align-items:center;color:var(--teal);font-size:16px;font-weight:500}
 .rpbk.ph{visibility:hidden}
 .rpx{width:44px;height:44px;display:grid;place-items:center;color:var(--sec);font-size:18px;margin-left:auto}
