@@ -60,8 +60,8 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opa
 .glass{background:var(--c1);border-color:var(--glass-b);box-shadow:var(--card-hi),var(--shadow-1)}
 .tlist.glass,.feed.glass,.live.glass{border-color:rgba(198,208,220,.2)}
 .trow.buy,.frow.buy{--accent:var(--violet-2)}
-.tag.buy{color:#f1e9da;background:rgba(198,208,220,.22)}
-.tag.sell{color:#f1e9da;background:rgba(198,208,220,.2)}
+.tag.buy{color:#f4f6f8;background:rgba(198,208,220,.22)}
+.tag.sell{color:#f4f6f8;background:rgba(198,208,220,.2)}
 .tag.tp{color:#0b0d10;background:linear-gradient(90deg,#e8eef4,#d5dbe3)}
 .tag.ss{color:#0b0d10;background:linear-gradient(135deg,#e8eef4,#d5dbe3 60%,#8b95a1);margin-right:4px;box-shadow:0 0 12px -2px rgba(198,208,220,.8)}
 .tag.re{color:#d9f4ff;background:linear-gradient(135deg,rgba(80,180,220,.4),rgba(80,140,200,.28));margin-right:4px}
@@ -77,15 +77,15 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opa
 .bot .sdot.running{background:var(--violet-2);box-shadow:0 0 8px var(--violet)}
 @keyframes breathe{50%{box-shadow:0 0 3px var(--violet);opacity:.75}}
 /* ---- tab bar ---- */
-.tabbar{background:rgba(29,23,15,.78);border-top:1px solid rgba(198,208,220,.2);box-shadow:0 -10px 30px -14px rgba(160,172,184,.5)}
-.tabbar button{color:rgba(234,223,200,.5)}
-.tabbar button.on{color:#f7f1e4;text-shadow:0 0 14px rgba(198,208,220,.9)}
+.tabbar{background:rgba(10,12,16,.82);border-top:1px solid rgba(198,208,220,.2);box-shadow:0 -10px 30px -14px rgba(0,0,0,.7)}
+.tabbar button{color:rgba(220,228,236,.55)}
+.tabbar button.on{color:#f4f6f8;text-shadow:0 0 14px rgba(198,208,220,.9)}
 .tabbar button.on svg{filter:drop-shadow(0 0 6px rgba(198,208,220,.9))}
-/* ---- buttons: gold is the primary action ---- */
+/* ---- buttons: chrome is the primary action ---- */
 .btn.primary{background:linear-gradient(180deg,#e8eef4,#d5dbe3 60%,#9aa3ad);color:#0b0d10;box-shadow:0 8px 24px -10px rgba(198,208,220,.7)}
 .btn.red{background:var(--red)}
 .back,.fomo,.loadmore,h2.sec .more{color:var(--violet-2)}
-h1.title{background:linear-gradient(90deg,#ffffff,#f1e9da);-webkit-background-clip:text;background-clip:text;color:transparent}
+h1.title{background:linear-gradient(90deg,#ffffff,#c5cdd6);-webkit-background-clip:text;background-clip:text;color:transparent}
 .switch.on,.sw.on{background:linear-gradient(90deg,#9aa3ad,#d5dbe3)}
 .set input[type=range]{accent-color:var(--gold)}
 .mbadge.paper{color:#1b0f00;background:var(--orange)}
