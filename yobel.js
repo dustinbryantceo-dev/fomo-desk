@@ -5,10 +5,10 @@ const Yobel = (() => {
   "use strict";
   let B = {};                                                    // bridge from app.js: { refresh, go, tab, canSwipe, tabs }
   const reduce = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const GOLD = ["#fff0c2", "#f5c76b", "#e2b649", "#ffd98a", "#ffffff"], VIOLET = ["#e2c38d", "#dbb470", "#eadfc8", "#d6a859", "#ffffff"], ROSE = ["#ff5c7a", "#ff8aa0", "#ffd0d8", "#dbb470"];
+  const GOLD = ["#f3f6f9", "#d5dbe3", "#9aa3ad", "#ffffff", "#c5cdd6"], VIOLET = ["#e8eef4", "#c5cdd6", "#9aa3ad", "#ffffff", "#d5dbe3"], ROSE = ["#ff5c7a", "#ff8aa0", "#ffd0d8", "#c5cdd6"];
   const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5l2.3 7.2 7.2 2.3-7.2 2.3L12 20.5l-2.3-7.2-7.2-2.3 7.2-2.3z" fill="currentColor"/><path d="M19 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z" fill="currentColor" opacity=".7"/></svg>';
 
-  // ---------- sky: night purple; 05:00-08:00 Berlin the hero and the page warm to sunrise ----------
+  // ---------- sky: night; 05:00-08:00 Berlin a faint cool lift (no warm gold) ----------
   const hourFmt = (() => { try { return new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit", hour12: false }); } catch { return null; } })();
   function berlinHour() {
     if (!hourFmt) return new Date().getHours() + new Date().getMinutes() / 60;
@@ -121,7 +121,7 @@ const Yobel = (() => {
   }
   const unlock = () => { if (soundOn()) audio(); };
 
-  // ---------- the burst: gold shofar celebration on a win; violet pulse on a buy/exit; rose on a loss ----------
+  // ---------- the burst: silver celebration on a win; chrome pulse on a buy/exit; rose on a loss ----------
   let live = 0;
   function burst(kind, anchor, onImpact) {
     if (reduce() || document.hidden || live >= 2) return; live++;
@@ -130,7 +130,7 @@ const Yobel = (() => {
     const g = cv.getContext("2d"); g.scale(dpr, dpr);
     const r = anchor ? anchor.getBoundingClientRect() : { left: W / 2 - 50, top: H / 2, width: 100, height: 40 };
     const x0 = Math.min(W - 30, Math.max(30, r.left + r.width * (kind === "tp" ? 0.5 : 0.82))), y0 = Math.min(H - 30, Math.max(40, r.top + r.height / 2));
-    const win = kind === "tp", cols = win ? GOLD : kind === "stop" ? ROSE : VIOLET, ring = win ? "245,199,107" : kind === "stop" ? "255,92,122" : "167,139,250";
+    const win = kind === "tp", cols = win ? GOLD : kind === "stop" ? ROSE : VIOLET, ring = win ? "213,219,227" : kind === "stop" ? "255,92,122" : "198,208,220";
     const rnd = (a, b) => a + Math.random() * (b - a), P = [], N = win ? 84 : kind === "stop" ? 28 : 34, D = win ? 1.9 : 1.2;
     for (let i = 0; i < N; i++) {
       const a = win ? rnd(-Math.PI * 0.95, -Math.PI * 0.05) : rnd(0, Math.PI * 2), v = rnd(win ? 140 : 60, win ? 520 : 240);
@@ -145,7 +145,7 @@ const Yobel = (() => {
     (function frame(now) {
       if (!cv.isConnected) return; const t = (now - t0) / 1000, dt = Math.min(0.05, (now - last) / 1000); last = now;
       g.clearRect(0, 0, W, H);
-      if (win && t < 0.9) { const k = 1 - t / 0.9, gr = g.createRadialGradient(x0, y0, 0, x0, y0, 220); gr.addColorStop(0, `rgba(255,240,194,${0.28 * k})`); gr.addColorStop(1, "rgba(245,199,107,0)"); g.fillStyle = gr; g.fillRect(x0 - 230, y0 - 230, 460, 460); }
+      if (win && t < 0.9) { const k = 1 - t / 0.9, gr = g.createRadialGradient(x0, y0, 0, x0, y0, 220); gr.addColorStop(0, `rgba(236,240,245,${0.28 * k})`); gr.addColorStop(1, "rgba(198,208,220,0)"); g.fillStyle = gr; g.fillRect(x0 - 230, y0 - 230, 460, 460); }
       rings.forEach((d) => { const k = (t - d) / 0.9; if (k < 0 || k > 1) return; g.strokeStyle = `rgba(${ring},${0.85 * (1 - k)})`; g.lineWidth = 5 * (1 - k) + 1; g.beginPath(); g.arc(x0, y0, 14 + 150 * (1 - Math.pow(1 - k, 3)), win ? Math.PI * 1.1 : 0, win ? Math.PI * 1.9 : Math.PI * 2); g.stroke(); });
       for (const p of P) {
         p.vy += p.g * dt; p.vx *= 0.985; p.x += p.vx * dt; p.y += p.vy * dt; const age = t / p.life; if (age >= 1) continue;

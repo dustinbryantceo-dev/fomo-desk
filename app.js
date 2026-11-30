@@ -353,10 +353,9 @@
   }
 
   // ---------- Yobel: home ----------
-  // LOGO SWAP: Dustin's own logo is pending. Until then the header shows the plain gold YOBEL wordmark (text, no mark).
-  // To use his logo: drop the file as icons/logo.svg (or .png), set MARK_SRC = "icons/logo.svg" and replace the PWA icons (same names) in icons/.
-  const MARK_SRC = "icons/mark.webp";
-  const LOGO = MARK_SRC ? `<img src="${MARK_SRC}" class="pplogo" alt="Yobel">` : "";
+  // Header mark: tilted-crown chrome heart (icons/mark.webp + mark@2x.webp).
+  const MARK_SRC = "icons/mark.webp?v=43";
+  const LOGO = `<img src="${MARK_SRC}" srcset="icons/mark.webp?v=43 1x, icons/mark@2x.webp?v=43 2x" class="pplogo" alt="Yobel" width="40" height="40">`;
   const STAR = (window.Yobel && Yobel.STAR) || "\u2726";
   const yoTag = () => (window.Yobel ? Yobel.tagline() : "late night grind");
   // desk up = fresh data from the last poll; otherwise the badge says STANDBY (never "offline")
@@ -566,7 +565,7 @@
           ${trades.length ? `<div class="tlist glass">${trades.slice(0, 8).map(tradeRow).join("")}</div>` : '<div class="empty glass"><b>Waiting for the first trade</b>Scanner and Analyst are working; trades show up here.</div>'}
         </section>
         <section class="a-xtr">${xTrendsCard()}</section>
-        <section class="a-guide"><button class="guidecard glass" data-act="guide"><img src="icons/icon-192.png" alt=""><span class="gt"><b>Yobel — how it works</b><span>The 5 bots, safety rules and Starship, in plain English</span></span><span class="go">›</span></button></section>
+        <section class="a-guide"><button class="guidecard glass" data-act="guide"><img src="icons/icon-192.png?v=43" alt=""><span class="gt"><b>Yobel — how it works</b><span>The 5 bots, safety rules and Starship, in plain English</span></span><span class="go">›</span></button></section>
         <section class="a-feed">
           <h2 class="sec">Live feed <span class="count">· buys, sells, skips</span></h2>
           ${a.length ? `<div class="feed glass">${a.slice(0, 12).map(feedRow).join("")}</div>` : '<div class="empty glass">Nothing yet tonight</div>'}
@@ -700,7 +699,7 @@
       const feedLine = feedBits.length ? `<div class="line mut">${feedBits.join(" · ")}</div>` : "";
       body = `<div class="big">${b.pools ?? 0} pools</div>` + feedLine + (b.feed || []).slice(0, full ? 8 : 3).map((f) => f.verdict === "kill"
         ? `<div class="line"><span class="killed trunc">${sym(f.symbol, f.mint)}</span><span class="trunc">${esc(f.reason || "")}</span></div>`
-        : `<div class="line"><span class="trunc">${sym(f.symbol, f.mint)}</span><span class="r" style="color:#ffd60a">→ Analyst</span></div>`).join("") || '<div class="line">No pools yet tonight</div>';
+        : `<div class="line"><span class="trunc">${sym(f.symbol, f.mint)}</span><span class="r" style="color:#d5dbe3">→ Analyst</span></div>`).join("") || '<div class="line">No pools yet tonight</div>';
     } else if (b.name === "analyst") {
       const l = b.last; const layers = (l && l.layers) || [];
       body = `<div class="big">${b.taken_apart ?? 0} taken apart</div>` + (l ? `<div style="display:flex;align-items:center;gap:12px"><div style="flex:1;min-width:0">
@@ -722,7 +721,7 @@
     return `<div class="card bot" ${full ? "" : `data-act="tab" data-tab="bots"`}><div class="head">${st}<span style="color:${esc(b.color || "#ffffff")}">${esc(b.title || b.name)}</span><span class="ter" style="margin-left:auto;font-weight:400;font-size:13px">${esc(b.status || "off")}</span></div>${body}</div>`;
   }
   function actRow(r) {
-    const k = r.kind, col = k === "bought" ? "#f7cb6b" : k === "sold" ? (isTP(r) ? "#f7cc6e" : "#dab16b") : k === "stopped" ? "#ff4d6d" : "#8e8e93";
+    const k = r.kind, col = k === "bought" ? "#d5dbe3" : k === "sold" ? (isTP(r) ? "#3ddc8a" : "#c5cdd6") : k === "stopped" ? "#ff4d6d" : "#8e8e93";
     const rv = k === "rejected" ? `<span class="mut">Skipped</span>` : esc(r.value || "");
     const act = k === "rejected" ? "audit" : "coin";
     return `<div class="row" data-act="${act}" data-mint="${esc(r.mint)}"><div class="ic" style="color:${col}">${esc((r.title || "?").split(" ").pop().slice(0, 1))}</div>
@@ -834,7 +833,7 @@
     const net = all.reduce((x, t) => x + t.pnl_usd, 0), wr = all.length ? Math.round(100 * wins.length / all.length) : 0;
     const chip = (k, l, n) => `<button class="trchip${f === k ? " on" : ""}" data-act="trf" data-f="${k}">${l} <i>${n}</i></button>`;
     const row = (t) => { const up = t.pnl_usd >= 0, sy = t.symbol || String(t.mint || "").slice(0, 4);
-      return `<div class="row trrow" data-act="coin" data-mint="${esc(t.mint)}"><div class="ic" style="color:${up ? "#ff9752" : "#ff5c7a"}">${esc(sy.slice(0, 1))}</div>
+      return `<div class="row trrow" data-act="coin" data-mint="${esc(t.mint)}"><div class="ic" style="color:${up ? "#3ddc8a" : "#ff5c7a"}">${esc(sy.slice(0, 1))}</div>
         <div class="tx"><div class="t1">${esc(sy)}${t.starship ? ` <span class="tag ss">${STAR}</span>` : ""}${reTag(t)}${manualBadge(t)}${srcTag(t.src)}${venueBadge(t)}</div><div class="t2">${trWhen.format(new Date(t.t_close * 1000))} · held ${trDur(t.t_close - t.t_open)} · ${money(t.size, 0)} in</div><div class="t2 trwhy">${esc(t.reason || "closed")}</div></div>
         <div class="rv"><b class="${up ? "up" : "down"}">${trSigned(t.pnl_usd)}</b><small class="${up ? "up" : "down"}">${t.pnl_pct != null ? (t.pnl_pct >= 0 ? "+" : "") + Math.round(t.pnl_pct) + "%" : ""}</small></div></div>`; };
     const body = list.length ? `<div class="list">${list.map(row).join("")}</div>` : `<div class="empty"><b>${all.length ? "None here yet" : "No closed trades yet"}</b>${all.length ? (f === "wins" ? "No winning trades in the last 7 days." : "No losing trades in the last 7 days.") : "Trades appear here when a position is closed with a realized win or loss."}</div>`;
@@ -866,7 +865,7 @@
     if (!all.length) return `<div class="hbt">${head(0, 0)}<div class="hbtn">No finished trades in this view yet. Pick a longer range to see more.</div></div>`;
     const net = all.reduce((x, t) => x + t.pnl_usd, 0);
     const row = (t) => { const up = t.pnl_usd >= 0, sy = t.symbol || String(t.mint || "").slice(0, 4);
-      return `<button class="hbtr" data-act="rpid" data-id="${t.id}" aria-label="Replay ${esc(sy)}"><span class="ic" style="color:${up ? "#ff9752" : "#ff5c7a"}">${esc(sy.slice(0, 1))}</span>
+      return `<button class="hbtr" data-act="rpid" data-id="${t.id}" aria-label="Replay ${esc(sy)}"><span class="ic" style="color:${up ? "#3ddc8a" : "#ff5c7a"}">${esc(sy.slice(0, 1))}</span>
         <span class="tx"><span class="t1">${esc(sy)}${t.starship ? ` <span class="tag ss">${STAR}</span>` : ""}${reTag(t)}${manualBadge(t)}${srcTag(t.src)}${venueBadge(t)}</span><span class="t2">${trWhen.format(new Date(t.t_close * 1000))} · held ${trDur(t.t_close - t.t_open)}</span></span>
         <span class="rv"><b class="${up ? "up" : "down"}">${trSigned(t.pnl_usd)}</b><small class="go">Replay ›</small></span></button>`; };
     return `<div class="hbt">${head(all.length, net)}<div class="hbtl">${all.slice(0, 5).map(row).join("")}</div>
@@ -1030,7 +1029,7 @@
         <button class="row" data-act="report" style="width:100%;text-align:left"><div class="tx"><div class="t1">Morning report</div><div class="t2">Last night's Page</div></div><span class="ter">›</span></button>
       </div>` : ""}
       ${S.tg ? `<div class="grp">Home Screen</div>${tgHomeRow()}` : ""}
-      <div class="yoabout"><div class="yh"><img src="icons/icon-192.png" alt=""><div><b>Yobel</b><div class="yt">Jubilee · the year debts were cancelled</div></div></div>
+      <div class="yoabout"><div class="yh"><img src="icons/icon-192.png?v=43" alt=""><div><b>Yobel</b><div class="yt">Jubilee · the year debts were cancelled</div></div></div>
         <p>Yobel is Hebrew for Jubilee: the year debts were cancelled and people went free, announced with the blast of a ram's horn, the shofar. This desk is for the late-night, early-morning grinder making something out of nothing. When a trade closes in profit, the horn sounds.</p></div>
       <div class="grp">Sound</div><div class="list plain"><button class="row" data-act="sfx" style="width:100%;text-align:left"><div class="tx"><div class="t1">Trade sounds</div><div class="t2">A sound for every buy, win and loss while the app is open · on by default</div></div><span class="switch ${sfxOn() ? "on" : ""}"></span></button><button class="row" data-act="sfxtest" style="width:100%;text-align:left"><div class="tx"><div class="t1">Play test sounds</div><div class="t2">Buy, then win, then loss</div></div><span class="ter">›</span></button><button class="row" data-act="yosound" style="width:100%;text-align:left"><div class="tx"><div class="t1">Shofar on a win</div><div class="t2">A soft horn when a trade closes in profit · off by default</div></div><span class="switch ${window.Yobel && Yobel.soundOn() ? "on" : ""}"></span></button></div>
       <div class="grp">Guide</div><div class="list plain"><button class="row" data-act="guide" style="width:100%;text-align:left"><div class="tx"><div class="t1">Yobel — how it works</div><div class="t2">The 5 bots, safety rules and Starship, in plain English</div></div><span class="ter">›</span></button></div>

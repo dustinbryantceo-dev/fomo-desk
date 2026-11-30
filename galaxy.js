@@ -1,4 +1,4 @@
-// galaxy.js - the Yobel gold galaxy backdrop (MEM-24). One fixed canvas behind the app: three layers of gold stardust at different depths
+// galaxy.js - the Yobel starfield backdrop. One fixed canvas behind the app: three layers of silver and white stars at different depths
 // plus a few soft nebula wisps (pre-rendered sprites). They drift slowly and react to scrolling (parallax + a little streaking) on iPhone and
 // desktop, and to the mouse on desktop. Cheap on purpose: ~150 dots + 4 sprites per frame, 20 fps when idle, 60 fps while scrolling,
 // no loop at all when the tab is hidden, the replay is open or prefers-reduced-motion is on (then one still frame).
@@ -13,7 +13,7 @@
   const mod = (a, n) => ((a % n) + n) % n;
   const rnd = (() => { let s = 20261128; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); })();   // seeded: same sky every launch
 
-  function sprite(w, h, rgb) {            // a soft, uneven gold cloud: several offset radial blobs
+  function sprite(w, h, rgb) {            // a soft, uneven silver cloud: several offset radial blobs
     const c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d");
     for (let i = 0; i < 6; i++) {
       const r = h * (0.26 + 0.22 * rnd()), cx = r + (w - 2 * r) * rnd(), cy = r + (h - 2 * r) * rnd(), gr = x.createRadialGradient(cx, cy, 0, cx, cy, r);
@@ -24,12 +24,12 @@
   }
   function build() {
     const n = Math.round(Math.min(220, Math.max(70, (W * H) / 9000)) * (low ? 0.55 : 1));
-    stars = []; for (let i = 0; i < n; i++) { const z = 0.15 + 0.85 * rnd() ** 1.4; stars.push({ x: rnd(), y: rnd(), z, r: 0.8 + 2.0 * z * rnd() + 0.4, a: 0.4 + 0.6 * rnd(), ph: rnd() * 6.28, sp: 0.6 + 1.6 * rnd(), c: rnd() < 0.2 ? "255,236,190" : rnd() < 0.5 ? "245,199,107" : "226,170,80" }); }
-    const sp = [sprite(360, 220, "245,190,95"), sprite(360, 220, "205,140,60"), sprite(360, 220, "255,215,140")];
+    stars = []; for (let i = 0; i < n; i++) { const z = 0.15 + 0.85 * rnd() ** 1.4; stars.push({ x: rnd(), y: rnd(), z, r: 0.8 + 2.0 * z * rnd() + 0.4, a: 0.4 + 0.6 * rnd(), ph: rnd() * 6.28, sp: 0.6 + 1.6 * rnd(), c: rnd() < 0.25 ? "255,255,255" : rnd() < 0.65 ? "220,228,236" : "186,196,208" }); }
+    const sp = [sprite(360, 220, "200,210,220"), sprite(360, 220, "170,180,192"), sprite(360, 220, "230,235,240")];
     wisps = [[0.12, 0.10, 1.0, 0, -0.35, 0.10, 0.34], [0.80, 0.34, 1.2, 1, 0.5, 0.14, 0.30], [0.30, 0.66, 1.3, 2, -0.15, 0.08, 0.26], [0.86, 0.88, 0.9, 0, 0.7, 0.12, 0.28]]
       .map(([x, y, s, i, rot, z, a]) => ({ x, y, s, sp: sp[i], rot, z, a, ph: rnd() * 6.28 }));
     if (!glow) { glow = document.createElement("canvas"); glow.width = glow.height = 32; const x = glow.getContext("2d"), gr = x.createRadialGradient(16, 16, 0, 16, 16, 16);
-      gr.addColorStop(0, "rgba(255,226,160,.9)"); gr.addColorStop(0.25, "rgba(245,199,107,.35)"); gr.addColorStop(1, "rgba(245,199,107,0)"); x.fillStyle = gr; x.fillRect(0, 0, 32, 32); }
+      gr.addColorStop(0, "rgba(255,255,255,.9)"); gr.addColorStop(0.25, "rgba(220,228,236,.35)"); gr.addColorStop(1, "rgba(220,228,236,0)"); x.fillStyle = gr; x.fillRect(0, 0, 32, 32); }
   }
   function size() {
     const w = innerWidth, h = innerHeight; if (g && w === W && Math.abs(h - H) < 120) return;

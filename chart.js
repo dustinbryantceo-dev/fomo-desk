@@ -8,11 +8,11 @@ const Charts = (() => {
     const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
     return { g, w, h };
   }
-  const MARK = { bought: "#dab26d", sold: "#f7c761", stopped: "#ff453a" };
+  const MARK = { bought: "#c5cdd6", sold: "#3ddc8a", stopped: "#ff453a" };
 
   // Home balance chart: green line, gradient under it, dashed start line, marks above the line (rows, never overlap)
   // opts (replay only): { upto: ts, t0, t1, events: [{ts, kind}] } draws the line up to `upto` with a playhead; the scale stays the full range
-  const EVC = { buy: "#f7c967", tp: "#f7cc6e", stop: "#ff4d6d", sell: "#ddb775" };
+  const EVC = { buy: "#d5dbe3", tp: "#c5cdd6", stop: "#ff4d6d", sell: "#b7c0c9" };
   function line(cv, data, prev, opts) {
     const all = (data && data.points) || [], start = data && data.start_value;
     const draw = (shift) => {
@@ -31,7 +31,7 @@ const Charts = (() => {
       const Y = (v) => top + (h - top - bot) * (1 - (v - lo) / (hi - lo));
       const dp = hi - lo < 10 ? 2 : 0, fmtV = (v) => "$" + v.toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp });
       g.save(); g.font = "600 10px ui-monospace,SFMono-Regular,Menlo,monospace"; g.textBaseline = "middle"; g.textAlign = "left";
-      for (let i = 0; i < 4; i++) { const v = lo + (hi - lo) * (i + 0.5) / 4, y = Y(v); g.strokeStyle = "rgba(226,194,139,.10)"; g.lineWidth = 1; g.beginPath(); g.moveTo(padL, y); g.lineTo(w - padR + 4, y); g.stroke(); g.fillStyle = "rgba(226,195,141,.42)"; g.fillText(fmtV(v), w - padR + 8, y); }
+      for (let i = 0; i < 4; i++) { const v = lo + (hi - lo) * (i + 0.5) / 4, y = Y(v); g.strokeStyle = "rgba(198,208,220,.10)"; g.lineWidth = 1; g.beginPath(); g.moveTo(padL, y); g.lineTo(w - padR + 4, y); g.stroke(); g.fillStyle = "rgba(198,208,220,.42)"; g.fillText(fmtV(v), w - padR + 8, y); }
       g.restore();
       if (start != null) {
         g.save(); g.setLineDash([4, 5]); g.strokeStyle = "rgba(249,244,235,0.3)"; g.lineWidth = 1;
@@ -40,17 +40,17 @@ const Charts = (() => {
       g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1]))));
       const path = new Path2D(); pts.forEach((p, i) => (i ? path.lineTo(X(p[0]), Y(p[1])) : path.moveTo(X(p[0]), Y(p[1]))));
       const area = new Path2D(path); area.lineTo(X(pts[pts.length - 1][0]), h); area.lineTo(X(pts[0][0]), h); area.closePath();
-      const gr = g.createLinearGradient(0, top, 0, h); const yl = Math.min(...pts.map((p) => Y(p[1]))); const gr2 = g.createLinearGradient(0, yl, 0, Math.min(h, yl + 120)); gr2.addColorStop(0, "rgba(247,199,97,0.22)"); gr2.addColorStop(1, "rgba(247,199,97,0)"); const grUse = gr2;
+      const gr = g.createLinearGradient(0, top, 0, h); const yl = Math.min(...pts.map((p) => Y(p[1]))); const gr2 = g.createLinearGradient(0, yl, 0, Math.min(h, yl + 120)); gr2.addColorStop(0, "rgba(198,208,220,0.22)"); gr2.addColorStop(1, "rgba(198,208,220,0)"); const grUse = gr2;
       g.fillStyle = grUse; g.fill(area);
-      g.strokeStyle = "#f7c761"; g.lineWidth = 2; g.lineJoin = "round"; g.stroke(path);
-      const lp = pts[pts.length - 1]; g.fillStyle = "#f7c761"; g.beginPath(); g.arc(X(lp[0]), Y(lp[1]), 3.5, 0, 7); g.fill();
+      g.strokeStyle = "#d5dbe3"; g.lineWidth = 2; g.lineJoin = "round"; g.stroke(path);
+      const lp = pts[pts.length - 1]; g.fillStyle = "#d5dbe3"; g.beginPath(); g.arc(X(lp[0]), Y(lp[1]), 3.5, 0, 7); g.fill();
       { const up = start == null || lp[1] >= start, txt = fmtV(lp[1]); g.save(); g.font = "700 10px ui-monospace,SFMono-Regular,Menlo,monospace"; g.textBaseline = "middle"; const tw = Math.min(padR - 2, g.measureText(txt).width + 8), ty = Math.min(h - 10, Math.max(top - 6, Y(lp[1])));
-        g.fillStyle = up ? "#ff9752" : "#ff5c7a"; g.beginPath(); g.roundRect ? g.roundRect(w - padR + 3, ty - 8, tw, 16, 3) : g.rect(w - padR + 3, ty - 8, tw, 16); g.fill(); g.fillStyle = "#1a1204"; g.fillText(txt, w - padR + 7, ty + 0.5); g.restore(); }
+        g.fillStyle = up ? "#3ddc8a" : "#ff5c7a"; g.beginPath(); g.roundRect ? g.roundRect(w - padR + 3, ty - 8, tw, 16, 3) : g.rect(w - padR + 3, ty - 8, tw, 16); g.fill(); g.fillStyle = up ? "#0b0d10" : "#ffffff"; g.fillText(txt, w - padR + 7, ty + 0.5); g.restore(); }
       if (opts) {        // replay: playhead + a dot for every trade already played
-        const px = X(opts.upto); g.save(); g.strokeStyle = "rgba(226,195,140,.75)"; g.lineWidth = 1.5; g.setLineDash([3, 4]); g.beginPath(); g.moveTo(px, 30); g.lineTo(px, h); g.stroke(); g.restore();
-        g.fillStyle = "#e2c38c"; g.beginPath(); g.arc(X(lp[0]), Y(lp[1]), 5, 0, 7); g.fill();
+        const px = X(opts.upto); g.save(); g.strokeStyle = "rgba(198,208,220,.75)"; g.lineWidth = 1.5; g.setLineDash([3, 4]); g.beginPath(); g.moveTo(px, 30); g.lineTo(px, h); g.stroke(); g.restore();
+        g.fillStyle = "#c5cdd6"; g.beginPath(); g.arc(X(lp[0]), Y(lp[1]), 5, 0, 7); g.fill();
         for (const e of opts.events || []) { if (e.ts > opts.upto || e.ts < t0 || e.ts > t1) continue; let vi = all.findIndex((p) => p[0] >= e.ts); if (vi < 0) vi = all.length - 1;
-          g.fillStyle = EVC[e.kind] || "#8e8e93"; g.strokeStyle = "#0b0906"; g.lineWidth = 2; g.beginPath(); g.arc(X(e.ts), Y(all[vi][1]), 4.5, 0, 7); g.fill(); g.stroke(); }
+          g.fillStyle = EVC[e.kind] || "#8e8e93"; g.strokeStyle = "#000000"; g.lineWidth = 2; g.beginPath(); g.arc(X(e.ts), Y(all[vi][1]), 4.5, 0, 7); g.fill(); g.stroke(); }
       }
       // marks: chips above the line; a later mark moves up a row when it would overlap
       g.font = "600 11px -apple-system, system-ui, sans-serif"; g.textBaseline = "middle";
@@ -80,9 +80,9 @@ const Charts = (() => {
   function timeline(g, w, h, o) {
     const pad = 22, y = h * 0.6, X = (t) => pad + (w - 2 * pad) * (o.t1 === o.t0 ? 1 : (t - o.t0) / (o.t1 - o.t0));
     g.strokeStyle = "rgba(238,229,210,.18)"; g.lineWidth = 2; g.beginPath(); g.moveTo(pad, y); g.lineTo(w - pad, y); g.stroke();
-    g.strokeStyle = "rgba(226,195,140,.9)"; g.beginPath(); g.moveTo(pad, y); g.lineTo(X(Math.min(o.upto, o.t1)), y); g.stroke();
+    g.strokeStyle = "rgba(198,208,220,.9)"; g.beginPath(); g.moveTo(pad, y); g.lineTo(X(Math.min(o.upto, o.t1)), y); g.stroke();
     for (const e of o.events || []) { if (e.ts > o.upto) continue; g.fillStyle = EVC[e.kind] || "#8e8e93"; g.beginPath(); g.arc(X(e.ts), y, 5, 0, 7); g.fill(); }
-    const px = X(Math.min(o.upto, o.t1)); g.fillStyle = "#e2c38c"; g.beginPath(); g.arc(px, y, 6, 0, 7); g.fill();
+    const px = X(Math.min(o.upto, o.t1)); g.fillStyle = "#c5cdd6"; g.beginPath(); g.arc(px, y, 6, 0, 7); g.fill();
   }
 
   // Coin screen: 1-minute candles from db.prices + orange dashed exit line
@@ -97,7 +97,7 @@ const Charts = (() => {
     const Y = (v) => top + (h - top - bot) * (1 - (v - lo) / (hi - lo));
     const cw = (w - right) / Math.max(n, 20), bw = Math.max(2, cw * 0.62);
     data.forEach((c, i) => {
-      const x = i * cw + cw / 2, upc = c[4] >= c[1], col = upc ? "#f7c761" : "#ff453a";
+      const x = i * cw + cw / 2, upc = c[4] >= c[1], col = upc ? "#3ddc8a" : "#ff453a";
       g.strokeStyle = g.fillStyle = col; g.lineWidth = 1;
       g.beginPath(); g.moveTo(x, Y(c[2])); g.lineTo(x, Y(c[3])); g.stroke();
       const y1 = Y(Math.max(c[1], c[4])), y2 = Y(Math.min(c[1], c[4]));
@@ -117,7 +117,7 @@ const Charts = (() => {
   // score ring 0-100, green from the pass score
   function ring(score, pass) {
     const v = score == null ? 0 : Math.max(0, Math.min(100, score)), r = 36, c = 2 * Math.PI * r;
-    const col = score == null ? "#48484a" : v >= (pass || 70) ? "#f7c761" : "#ff453a";
+    const col = score == null ? "#48484a" : v >= (pass || 70) ? "#d5dbe3" : "#ff453a";
     return `<svg class="ring" viewBox="0 0 84 84"><circle cx="42" cy="42" r="${r}" stroke="#2c2c2e" stroke-width="7" fill="none"/>
       <circle cx="42" cy="42" r="${r}" stroke="${col}" stroke-width="7" fill="none" stroke-linecap="round" stroke-dasharray="${(c * v) / 100} ${c}" transform="rotate(-90 42 42)"/>
       <text x="42" y="48" text-anchor="middle" fill="#ffffff" font-size="22" font-weight="600" font-family="-apple-system,system-ui" style="font-variant-numeric:tabular-nums">${score == null ? "–" : Math.round(v)}</text></svg>`;
