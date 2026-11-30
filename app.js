@@ -271,7 +271,16 @@
     shield: '<svg viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z"/></svg>',
   };
   const backBar = (label) => `<div class="navbar"><button class="back" data-act="back">${ICON.back}${esc(label)}</button></div>`;
-  const fomoA = (u, label = "Open on FOMO") => (fomoLink(u) ? `<a class="fomo" href="${esc(fomoLink(u))}" target="_blank" rel="noopener noreferrer">${label}</a>` : "");
+  const fomoA0 = (u, label = "Open on FOMO") => (fomoLink(u) ? `<a class="fomo" href="${esc(fomoLink(u))}" target="_blank" rel="noopener noreferrer">${label}</a>` : "");
+  // 30 Nov: Jupiter Ultra is the active venue -> coin buttons open the token on Jupiter (jup.ag/tokens/<mint>); FOMO venue -> FOMO as before
+  const jupVenue = () => !!(S.state && S.state.venue && S.state.venue.active === "jupiter_ultra");
+  const jupUrl = (m) => (!S.viewer && typeof m === "string" && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(m) ? "https://jup.ag/tokens/" + m : null);
+  const coinHref = (u, m) => (jupVenue() ? jupUrl(m) : fomoLink(u));
+  const venueName = () => (jupVenue() ? "Jupiter" : "FOMO");
+  const fomoA = (u, label = "Open on FOMO", m = null) => {
+    if (jupVenue() && jupUrl(m)) return `<a class="fomo jup" href="${esc(jupUrl(m))}" target="_blank" rel="noopener noreferrer">${label === "FOMO" ? "Jupiter" : "Open on Jupiter"}</a>`;
+    return fomoA0(u, label);
+  };
   const paperPill = () => (S.state && S.state.mode === "PAPER" ? '<span class="pill paper">PAPER</span>' : "");
   const roNote = (what) => `<div class="ro">${esc(what)} · via Telegram (STEP 11)</div>`;
   const sk = (h, w = "100%", r = 12, mt = 10) => `<div class="sk pulse" style="height:${h}px;width:${w};border-radius:${r}px;margin-top:${mt}px"></div>`;
@@ -436,7 +445,7 @@
       return "Not scanned";
     };
     return `<h2 class="sec">X trends <span class="count">· ${rows.length}</span></h2>
-      <div class="xlist tlist glass">${rows.map((r) => `<div class="row xrow" data-act="coin" data-mint="${esc(r.mint)}"><div class="ic">${sym(r.symbol, r.mint).slice(0, 1)}</div><div class="tx"><div class="t1">${sym(r.symbol, r.mint)} <span class="dir">${men(r)} ${arrow(r)}</span>${r.hype ? '<span class="tag hype">⚠ safety</span>' : ""}</div><div class="t2">First ${hm(r.first_ts)} · ${verdict(r)}</div></div><div class="rv"><span class="lvx" data-lvx="${esc(r.mint)}">${esc(xLive(r.mint))}</span>${fomoA(r.link, "FOMO")}</div></div>`).join("")}</div>`;
+      <div class="xlist tlist glass">${rows.map((r) => `<div class="row xrow" data-act="coin" data-mint="${esc(r.mint)}"><div class="ic">${sym(r.symbol, r.mint).slice(0, 1)}</div><div class="tx"><div class="t1">${sym(r.symbol, r.mint)} <span class="dir">${men(r)} ${arrow(r)}</span>${r.hype ? '<span class="tag hype">⚠ safety</span>' : ""}</div><div class="t2">First ${hm(r.first_ts)} · ${verdict(r)}</div></div><div class="rv"><span class="lvx" data-lvx="${esc(r.mint)}">${esc(xLive(r.mint))}</span>${fomoA(r.link, "FOMO", r.mint)}</div></div>`).join("")}</div>`;
   }
 
   function viewHome() {
@@ -662,7 +671,7 @@
     const act = k === "rejected" ? "audit" : "coin";
     return `<div class="row" data-act="${act}" data-mint="${esc(r.mint)}"><div class="ic" style="color:${col}">${esc((r.title || "?").split(" ").pop().slice(0, 1))}</div>
       <div class="tx"><div class="t1">${esc(r.title)}${venueBadge(r)}</div><div class="t2">${esc(r.subtitle || "")} · ${hm(r.ts)}</div></div>
-      <div class="rv">${rv}<small>${fomoA(r.link)}</small></div></div>`;
+      <div class="rv">${rv}<small>${fomoA(r.link, undefined, r.mint)}</small></div></div>`;
   }
   function posRow(p) {
     const jup = p.venue === "jupiter_ultra";
@@ -738,7 +747,7 @@
         <div class="grp" style="margin:6px 0">Last 20 decisions</div>
         ${rows == null ? sk(44) : rows.length ? `<div class="list plain" style="background:var(--c2)">${rows.slice(0, 20).map((r) => `<div class="row" style="min-height:48px" data-act="${n === "analyst" || n === "scanner" ? "audit" : "coin"}" data-mint="${esc(r.mint)}">
           <div class="tx"><div class="t1" style="font-size:15px">${sym(r.symbol, r.mint)} <span class="${/kill|reject/.test(r.decision) ? "down" : "mut"}" style="font-size:13px">${esc(r.decision)}</span></div><div class="t2">${esc(r.reason || "")} · ${hm(r.ts)}</div></div>
-          <div class="rv">${fomoA(r.link)}</div></div>`).join("")}</div>` : '<div class="empty" style="background:var(--c2);padding:16px">No decisions yet tonight</div>'}
+          <div class="rv">${fomoA(r.link, undefined, r.mint)}</div></div>`).join("")}</div>` : '<div class="empty" style="background:var(--c2);padding:16px">No decisions yet tonight</div>'}
         <button class="loadmore" data-act="settings" data-grp="${n}">Settings</button></div>`;
     }).join("")}`;
   }
@@ -829,7 +838,7 @@
       <div class="chartbox" style="height:220px;margin-top:10px"><canvas id="cchart"></canvas>${(c.candles || []).length ? "" : '<div class="chartnote">No price data yet</div>'}</div>
       <div class="stats"><div><span>Market cap</span><b>${compact(c.market_cap_usd)}</b></div><div><span>Liquidity</span><b>${compact(c.liquidity_usd)}</b></div><div><span>Holders</span><b>${c.holders != null ? c.holders.toLocaleString() : "–"}</b></div></div>
       ${p ? `<div class="card poscard"><div class="tx" style="flex:1"><div class="t1">Your position · ${money(p.size_usd)} in · Executor</div><div class="t2 mut" style="font-size:13px;margin-top:3px"><span id="cpval">now ${money(CL.live && p.tokens != null ? p.tokens * CL.price : p.value_usd)}</span> · stop ${priceFmt(c.exit_line)}</div></div></div>` : `<div class="card poscard"><span class="mut">No open position</span></div>`}
-      <div class="btns">${fomoLink(c.link) ? `<a class="btn" href="${esc(c.link)}" target="_blank" rel="noopener noreferrer">Open on FOMO</a>` : ""}
+      <div class="btns">${coinHref(c.link, mint) ? `<a class="btn" href="${esc(coinHref(c.link, mint))}" target="_blank" rel="noopener noreferrer">Open on ${venueName()}</a>` : ""}
         ${p && p.venue !== "jupiter_ultra" && !S.viewer ? `<button class="btn red" data-act="sell" data-mint="${esc(mint)}" data-sym="${esc(c.symbol || "")}">Sell…</button>`
             : canCtl() && String(c.chain || "solana").toLowerCase() === "solana" ? `<button class="btn primary" data-act="buy" data-mint="${esc(mint)}" data-sym="${esc(c.symbol || "")}">Buy…</button>` : ""}</div>
       <div class="btns" style="margin-top:8px"><button class="btn" data-act="audit" data-mint="${esc(mint)}">Audit</button>${hasReplay(mint) ? `<button class="btn" data-act="rptrade" data-mint="${esc(mint)}">Replay trade</button>` : ""}${canCtl() ? `<button class="btn" data-act="why" data-mint="${esc(mint)}">Why? (Analyst)</button>` : ""}</div>
@@ -844,7 +853,7 @@
     const passed = ls.filter((l) => l.pass === 1).length;
     return `${backBar("Back")}
       <div class="coinhead"><div class="nm">${esc(a.name || a.symbol)}</div>${paperPill()}</div>
-      <div class="sub">${sym(a.symbol, mint)} · Solana <span class="shield">${ICON.shield}${passed}/8</span> ${fomoA(a.link)}</div>
+      <div class="sub">${sym(a.symbol, mint)} · Solana <span class="shield">${ICON.shield}${passed}/8</span> ${fomoA(a.link, undefined, mint)}</div>
       <div class="score">${Charts.ring(s && s.score, 70)}<div><div class="t1" style="font-size:17px;font-weight:600">${s ? (s.pass ? "Passed" : "Rejected") : "Not scored"}</div><div class="mut" style="font-size:14px;margin-top:4px">${esc((s && s.reason) || (s ? "" : "a red layer stops it before the score"))}</div></div></div>
       <div class="discs">${ls.map((l, i) => `<div class="disc"><span class="beam" style="animation-delay:${i * 0.35}s"></span>
         <span class="d" data-st="${l.pass === 1 ? "ok" : l.pass === 0 ? "no" : "na"}" style="transition-delay:${i * 0.35 + 0.3}s">${l.layer}</span>
@@ -1084,7 +1093,7 @@
     const local = () => {
       const s = q.value.trim().toLowerCase().replace(/^\$/, ""), rows = ((S.files.coins || {}).rows || []);
       const hit = s ? rows.filter((r) => (r.mint || "").toLowerCase() === s || (r.symbol || "").toLowerCase().includes(s) || (r.name || "").toLowerCase().includes(s)).slice(0, 8) : [];
-      $("#qres").innerHTML = !s ? "" : hit.length ? `<div class="grp">Seen by the desk</div><div class="list" style="margin-bottom:12px">${hit.map((r) => `<div class="row" data-act="coin" data-mint="${esc(r.mint)}"><div class="ic">${sym(r.symbol, r.mint).slice(0, 1)}</div><div class="tx"><div class="t1">${esc(r.name || r.symbol)}</div><div class="t2">${sym(r.symbol, r.mint)} · ${esc(r.mint.slice(0, 6))}…${r.source ? " · via " + esc(r.source) : ""}</div></div><div class="rv">${fomoA(r.link)}</div></div>`).join("")}</div>`
+      $("#qres").innerHTML = !s ? "" : hit.length ? `<div class="grp">Seen by the desk</div><div class="list" style="margin-bottom:12px">${hit.map((r) => `<div class="row" data-act="coin" data-mint="${esc(r.mint)}"><div class="ic">${sym(r.symbol, r.mint).slice(0, 1)}</div><div class="tx"><div class="t1">${esc(r.name || r.symbol)}</div><div class="t2">${sym(r.symbol, r.mint)} · ${esc(r.mint.slice(0, 6))}…${r.source ? " · via " + esc(r.source) : ""}</div></div><div class="rv">${fomoA(r.link, undefined, r.mint)}</div></div>`).join("")}</div>`
         : canCtl() ? "" : `<div class="empty" style="margin-bottom:12px">No coin the desk saw tonight matches "${esc(q.value)}"</div>`;
     };
     const live = async () => {
@@ -1116,7 +1125,7 @@
         <div class="tx"><div class="t1">${esc(x.symbol || "?")} <span class="mut">${esc(x.name || "")}</span>${x.copycat ? ` <span class="tag sell">COPYCAT?</span>` : x.copies ? ` <span class="tag tp">${esc(x.copies)} copycat${x.copies === 1 ? "" : "s"}</span>` : ""}${x.thin ? ` <span class="tag sell">THIN</span>` : ""}</div>
           <div class="t2">${esc(x.mint.slice(0, 6))}…${esc(x.mint.slice(-4))} · ${usdS(x.price_usd)} · liq ${usdS(x.liquidity_usd)} · vol ${usdS(x.volume_h24)} · ${ageS(x.pool_age_min)}</div>
           <div class="t2">${esc((x.dex || []).join(", ") || "-")}${x.launcher && x.launcher !== "-" ? " · " + esc(x.launcher) : ""} · ${deskVerdict(x.desk)}</div></div>
-        <div class="rv">${fomoA(x.link)}</div></div>`).join("")}</div>`;
+        <div class="rv">${fomoA(x.link, undefined, x.mint)}</div></div>`).join("")}</div>`;
   }
   // ---------- PAPER / LIVE switch sheet ----------
   // Control endpoint on the desk (Caddy :443 -> 127.0.0.1). Phase 1 only: GET /api/status, POST /api/mode.
