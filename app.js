@@ -921,6 +921,7 @@
     if (top && top.kind === "coin") { ensure("coin/" + top.mint); html = viewCoin(top.mint); }
     else if (top && top.kind === "audit") { ensure("audit/" + top.mint); html = viewAudit(top.mint); }
     else if (top && top.kind === "settings") html = viewSettings();
+    else if (top && top.kind === "hotwallet") html = viewHotWallet();
     else if (top && top.kind === "social") { ensure("account"); html = viewSocial(); }
     else if (top && top.kind === "notif") html = viewNotif();
     else if (top && top.kind === "window") html = viewWindow();
@@ -959,7 +960,7 @@
   }
 
   const VIEWER_BLOCK = new Set(["pushon", "pushoff", "pushtest", "evsw", "quietsw", "maintloud", "quietsave", "tgsw", "notif", "mode", "bots", "window", "starship", "settingsv", "setkey", "social",
-    "buy", "sell", "why", "report", "sstoggle", "ssfor", "sscap", "wtimer", "wtoggle", "wsave", "wcancel", "wstopat", "invite", "pausebot", "confirm"]);
+    "buy", "sell", "why", "report", "hotwallet", "hwcopy", "hwrefresh", "hwwithdraw", "hwexport", "sstoggle", "ssfor", "sscap", "wtimer", "wtoggle", "wsave", "wcancel", "wstopat", "invite", "pausebot", "confirm"]);
   // ---------- actions ----------
   document.addEventListener("click", async (e) => {
     const t = e.target.closest("[data-act]"); if (!t || e.target.closest("a")) return;
@@ -997,6 +998,11 @@
     else if (act === "ssfor") ssLaunch(t.dataset.h === "c" ? "c" : t.dataset.h === "0" ? null : +t.dataset.h);
     else if (act === "report") openReport();
     else if (act === "settingsv") { push({ kind: "settings" }); loadSettings(true); }
+    else if (act === "hotwallet" && hwOwner()) { push({ kind: "hotwallet" }); loadHotWallet(); }
+    else if (act === "hwrefresh" && hwOwner()) { S.hw.w = null; render(true); loadHotWallet(); }
+    else if (act === "hwcopy" && S.hw.w && S.hw.w.address) { try { await navigator.clipboard.writeText(S.hw.w.address); toast("Deposit address copied"); } catch { toast(S.hw.w.address); } }
+    else if (act === "hwwithdraw" && hwOwner()) hwWithdraw();
+    else if (act === "hwexport" && hwOwner()) hwExport();
     else if (act === "setkey") openSet(t.dataset.k);
     else if (act === "social") { push({ kind: "social" }); loadSocial(true); }
     else if (act === "notif") { push({ kind: "notif" }); loadNotif(true); }
@@ -1450,6 +1456,104 @@
       if (ok && j.starship) ssSet(j.starship); ctlPoll().then(() => render(true)); render(true); });
   }
 
+
+  // ---- 30 Nov: Trading wallet (the desk's own Jupiter Ultra hot wallet). OWNER ONLY: needs the APP_TOKEN on this device
+  // (never Telegram initData, never a viewer link). Withdraw = 2 steps (form -> exact review -> send). Export key = type
+  // EXPORT -> key shown in memory only (never stored), auto-hidden after 60 s and when you leave the page.
+  const hwOwner = () => !S.viewer && !!DeskCrypto.appToken();
+  async function hwFetch(path, body, ms) {
+    const t = DeskCrypto.appToken(); if (!t || S.viewer) return { status: 401, j: { error: "owner_only" } };
+    const ac = new AbortController(), tm = setTimeout(() => ac.abort(), ms || 20000);
+    try {
+      const r = await fetch(API + path, { method: body ? "POST" : "GET", mode: "cors", cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer", signal: ac.signal,
+        headers: Object.assign({ Authorization: "Bearer " + t }, body ? { "Content-Type": "application/json" } : {}), body: body ? JSON.stringify(body) : undefined });
+      let j = {}; try { j = await r.json(); } catch {}
+      return { status: r.status, j };
+    } catch { return { status: 0, j: { error: "unreachable" } }; } finally { clearTimeout(tm); }
+  }
+  S.hw = { w: null, err: null, key: null, keyTimer: null };
+  addEventListener("popstate", () => { if (S.hw.key) { hwHideKey(); closeSheet(); } });
+  document.addEventListener("visibilitychange", () => { if (document.hidden && S.hw.key) { hwHideKey(); closeSheet(); } });
+  function hwHideKey() { if (S.hw.keyTimer) clearTimeout(S.hw.keyTimer); S.hw.key = null; S.hw.keyTimer = null; const el = $("#hwkey"); if (el) el.remove(); }
+  async function loadHotWallet() {
+    S.hw.err = null;
+    const r = await hwFetch("/api/jupiter/wallet");
+    if (r.status === 200) S.hw.w = r.j; else S.hw.err = r.status === 401 ? "This device has no owner control token." : (r.j.error || "Can't reach the desk");
+    if (S.stack.length && S.stack[S.stack.length - 1].kind === "hotwallet") render(true);
+  }
+  const hwNum = (v, d) => v == null ? "…" : Number(v).toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: Math.min(2, d) });
+  function viewHotWallet() {
+    const head = backBar("Settings") + `<h1 class="title">Trading wallet</h1>`;
+    if (!hwOwner()) return head + `<div class="empty"><b>Owner only</b>Open your Yobel link with the control token on this phone.</div>`;
+    const w = S.hw.w;
+    if (!w) return head + (S.hw.err ? `<div class="empty"><b>Can't load the wallet</b>${esc(S.hw.err)}</div>` : sk(60) + sk(60));
+    const venue = w.venue === "jupiter_ultra" ? "Jupiter Ultra (FOMO fallback " + (w.fomo_fallback ? "on" : "off") + ")" : "FOMO";
+    return head + `<div class="ro">Yobel's own Solana hot wallet on the server. New LIVE buys run on Jupiter Ultra from here once it holds USDC + a little SOL; until then they stay on FOMO.</div>
+      <div class="grp">Deposit address</div><div class="list plain">
+        <div class="row"><div class="tx"><div class="t1" style="word-break:break-all;font-family:ui-monospace,monospace;font-size:13px">${esc(w.address || "no wallet yet")}</div><div class="t2">Send USDC (Solana) and ~0.05 SOL for fees</div></div>
+        ${w.address ? `<button class="btn" data-act="hwcopy">Copy</button>` : ""}</div></div>
+      <div class="grp">Balances</div><div class="list plain">
+        <div class="row"><div class="tx"><div class="t1">USDC</div></div><span class="sv">${hwNum(w.usdc, 2)}</span></div>
+        <div class="row"><div class="tx"><div class="t1">SOL</div></div><span class="sv">${hwNum(w.sol, 6)}</span></div>
+        <div class="row"><div class="tx"><div class="t1">Buys execute on</div></div><span class="sv">${esc(venue)}</span></div>
+        <button class="row" data-act="hwrefresh" style="width:100%;text-align:left"><div class="tx"><div class="t1">Refresh balances</div></div><span class="ter">↻</span></button></div>
+      <div class="grp">Owner actions</div><div class="list plain">
+        <button class="row" data-act="hwwithdraw" style="width:100%;text-align:left"><div class="tx"><div class="t1">Withdraw funds</div><div class="t2">Send USDC or SOL out to an address you choose · 2-step confirm</div></div><span class="ter">›</span></button>
+        <button class="row" data-act="hwexport" style="width:100%;text-align:left"><div class="tx"><div class="t1">Export private key</div><div class="t2">For Phantom / Solflare · type EXPORT to confirm · shown once, auto-hides</div></div><span class="ter">›</span></button></div>`;
+  }
+  function hwWithdraw() {
+    if (!hwOwner()) return toast("Owner only");
+    sheet(`<div class="p2t">Withdraw funds</div><div class="ro">From Yobel's trading wallet. Double-check the address: Solana transfers can't be undone.</div>
+      <div class="btns"><button class="btn primary" data-hwa="USDC">USDC</button><button class="btn" data-hwa="SOL">SOL</button></div><input type="hidden" id="hwasset" value="USDC">
+      <input id="hwamt" class="livein p2in" inputmode="decimal" type="text" placeholder="Amount" autocomplete="off">
+      <input id="hwdest" class="livein p2in" type="text" placeholder="Destination Solana address" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <div class="ro p2msg" id="p2msg"></div><button class="btn primary" id="hwreview" style="width:100%;margin-top:12px">Review withdrawal</button>`);
+    document.querySelectorAll("[data-hwa]").forEach((b) => b.onclick = () => { $("#hwasset").value = b.dataset.hwa; document.querySelectorAll("[data-hwa]").forEach((y) => y.classList.toggle("primary", y === b)); });
+    $("#hwreview").onclick = () => {
+      const asset = $("#hwasset").value, amount = Number(($("#hwamt").value || "").trim().replace(",", ".")), dest = ($("#hwdest").value || "").trim();
+      if (!(amount > 0)) return setMsg("Type an amount above 0", "err");
+      if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(dest)) return setMsg("That isn't a Solana address", "err");
+      const w = S.hw.w || {}; const avail = asset === "USDC" ? w.usdc : w.sol;
+      if (avail != null && amount > avail) return setMsg(`Only ${hwNum(avail, 6)} ${asset} available`, "err");
+      sheet(`<div class="p2t">Confirm withdrawal</div><div class="ro">Step 2 of 2. This sends real funds on Solana.</div>
+        <div class="list plain"><div class="row"><div class="tx"><div class="t1">Asset</div></div><span class="sv">${esc(asset)}</span></div>
+        <div class="row"><div class="tx"><div class="t1">Amount</div></div><span class="sv">${esc(String(amount))}</span></div>
+        <div class="row"><div class="tx"><div class="t1">To</div><div class="t2" style="word-break:break-all;font-family:ui-monospace,monospace">${esc(dest)}</div></div></div></div>
+        <div class="ro p2msg" id="p2msg"></div><button class="btn red" id="hwsend" style="width:100%;margin-top:12px">Send ${esc(String(amount))} ${esc(asset)}</button>`);
+      const go = $("#hwsend");
+      go.onclick = async () => {
+        go.disabled = true; go.textContent = "Sending…";
+        const r = await hwFetch("/api/jupiter/withdraw", { asset, amount, destination: dest, confirm: true }, 90000);
+        if (r.status === 200 && r.j.ok) { setMsg(`Sent. Tx ${esc(r.j.signature)}`, "ok"); go.textContent = "Done"; loadHotWallet(); haptic("success"); }
+        else if (r.status === 202) { setMsg(`Sent, not confirmed yet. Tx ${esc(r.j.signature || "")}`, "err"); go.textContent = "Sent"; }
+        else { setMsg(r.j.message || r.j.error || "The desk said no", "err"); go.disabled = false; go.textContent = "Try again"; }
+      };
+    };
+  }
+  function hwExport() {
+    if (!hwOwner()) return toast("Owner only");
+    sheet(`<div class="p2t">Export private key</div><div class="ro">Anyone with this key controls the trading wallet and its funds. Only import it into your own Phantom / Solflare. Type <b>EXPORT</b> to continue.</div>
+      <input id="hwphrase" class="livein p2in" type="text" placeholder="EXPORT" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <div class="ro p2msg" id="p2msg"></div><button class="btn red" id="hwexgo" style="width:100%;margin-top:12px">Show private key</button>`).onclose = hwHideKey;
+    const go = $("#hwexgo");
+    go.onclick = async () => {
+      if (($("#hwphrase").value || "").trim() !== "EXPORT") return setMsg("Type EXPORT exactly", "err");
+      go.disabled = true; go.textContent = "Checking…";
+      const r = await hwFetch("/api/jupiter/export-key", { confirm: true, confirm_phrase: "EXPORT" });
+      if (!(r.status === 200 && r.j.private_key)) { go.disabled = false; go.textContent = "Show private key"; return setMsg(r.status === 429 ? "Too many exports this hour" : (r.j.message || r.j.error || "The desk said no"), "err"); }
+      S.hw.key = r.j.private_key; r.j.private_key = null;
+      go.remove(); $("#hwphrase").remove();
+      setMsg("Shown for 60 s. Phantom / Solflare → Add wallet → Import private key.", "ok");
+      const box = document.createElement("div"); box.id = "hwkey";
+      box.innerHTML = `<div class="row" style="margin-top:10px"><div class="tx"><div class="t1" style="word-break:break-all;font-family:ui-monospace,monospace;font-size:12px;user-select:all"></div></div></div>
+        <div class="btns"><button class="btn" id="hwkcopy">Copy key</button><button class="btn red" id="hwkhide">Hide</button></div>`;
+      box.querySelector(".t1").textContent = S.hw.key;        // textContent: never parsed as HTML
+      $("#p2msg").after(box);
+      $("#hwkcopy").onclick = async () => { try { await navigator.clipboard.writeText(S.hw.key || ""); toast("Key copied. Paste it only into your wallet app"); } catch { toast("Copy failed: select and copy by hand"); } };
+      $("#hwkhide").onclick = () => { hwHideKey(); closeSheet(); };
+      S.hw.keyTimer = setTimeout(() => { hwHideKey(); closeSheet(); toast("Private key hidden"); }, 60000);
+    };
+  }
   // ---- Settings (/set): same keys, limits and validation as Telegram (the desk checks; the form only helps)
   async function loadSettings(force) {
     if (S.setList && !force) return; S.setList = S.setList || null; S.setErr = null;
@@ -1462,6 +1566,7 @@
     const groups = {}; S.setList.forEach((x) => (groups[x.group] = groups[x.group] || []).push(x));
     const order = ["risk", "brain", "executor", "analyst", "scanner", "starship", "social", "desk", "browser"];
     return backBar("Account") + `<h1 class="title">Settings</h1><div class="ro">Same settings and limits as /set in Telegram. Every change asks you to confirm, lands in the change log and Telegram confirms it.</div>
+      ${hwOwner() ? `<div class="grp">Trading wallet</div><div class="list plain"><button class="row" data-act="hotwallet" style="width:100%;text-align:left"><div class="tx"><div class="t1">Jupiter Ultra trading wallet</div><div class="t2">Deposit address · balances · withdraw · export key</div></div><span class="ter">›</span></button></div>` : ""}
       ${order.filter((g) => groups[g]).map((g) => `<div class="grp">${esc(g.replace("_", " "))}</div><div class="list plain">${groups[g].map((x) => `<button class="row" data-act="setkey" data-k="${esc(x.key)}" style="width:100%;text-align:left"><div class="tx"><div class="t1">${esc(x.alias || x.key.split(".")[1].replace(/_/g, " "))}</div><div class="t2">${esc(x.key)}${x.range ? " · " + esc(x.range) : ""}</div></div><span class="sv">${esc(showVal(x))}</span><span class="ter">›</span></button>`).join("")}</div>`).join("")}`;
   }
   function openSet(key) {
