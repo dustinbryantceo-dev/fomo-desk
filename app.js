@@ -106,12 +106,23 @@
     return { price, live, value, pnl, chg, peakPct, toStop };
   }
   const stopLine = (p, L) => [L.toStop == null ? null : L.toStop >= 0 ? "at stop" : L.toStop.toFixed(1) + "% to stop", L.peakPct != null ? "peak " + pct(L.peakPct, 0) : null].filter(Boolean).join(" · ");
+  // 30 Nov: Jupiter Ultra primary + funded -> the published balance is the hot wallet (USDC + SOL gas + desk-run Jupiter positions)
+  const jupOn = (st) => !!(st && st.venue && st.venue.active === "jupiter_ultra");
+  const jupBal = (st) => !!(st && (st.balance_source || "") === "Jupiter Ultra wallet");
+  const inBal = (st, p) => jupBal(st) ? (p.venue === "jupiter_ultra" && !!p.managed) : p.venue !== "jupiter_ultra";
+  const balSrc = (st) => jupBal(st) ? "Jupiter Ultra wallet" : jupOn(st) ? "Jupiter Ultra · wallet loading" : (st.balance_source || "");
   // hero numbers: balance moves with the open positions' price change since the last published frame
   function heroLive(st) {
     const pos = st.positions || []; let val = 0, pnl = 0, dv = 0, any = false;
-    pos.forEach((p) => { const L = posLive(p); val += L.value || 0; if (L.pnl != null) pnl += L.pnl; if (p.venue === "jupiter_ultra") return; if (L.live && L.value != null && p.value_usd != null) { dv += L.value - p.value_usd; any = true; } });
+    const jb = jupBal(st), jo = jupOn(st), J = st.jupiter || {};
+    const counted = (p) => !jo || (p.venue === "jupiter_ultra" && !!p.managed);   // Jupiter primary: hero = the desk's Jupiter positions
+    pos.forEach((p) => { if (!counted(p)) return; const L = posLive(p); val += L.value || 0; if (L.pnl != null) pnl += L.pnl; if (!inBal(st, p)) return; if (L.live && L.value != null && p.value_usd != null) { dv += L.value - p.value_usd; any = true; } });
+    if (jo && !jb) {   // Jupiter Ultra primary but the desk has not booked a wallet reading yet: never show the FOMO cash here
+      const b2 = J.total != null ? J.total : null;
+      return { n: pos.filter(counted).length, val, pnl, bal: b2, any: false, delta: null, pct: null, mult: null };
+    }
     const bal = st.balance != null ? st.balance + dv : null, start = st.night_start_balance;
-    return { n: pos.length, val, pnl, bal, any,
+    return { n: pos.filter(counted).length, val, pnl, bal, any,
       delta: bal != null && start != null ? bal - start : null,
       pct: bal != null && start ? 100 * (bal / start - 1) : st.today_pct,
       mult: bal != null && start ? bal / start : st.multiplier };
@@ -377,6 +388,34 @@
       <div class="ptx"><div class="psym">${sym(p.symbol, p.mint)} ${tags}</div><div class="psub">${sub}</div><div class="psub plv">${jup ? "" : esc(stopLine(p, L))}</div></div>
       <div class="ppl"><div class="pval">${money(L.value)}</div><div class="${upp ? "up" : "down"} pchg">${L.pnl == null ? "–" : signedMoney(L.pnl)} · ${pct(L.chg, 1)}</div></div></div>`;
   }
+  // 30 Nov: Home card while Jupiter Ultra is the primary venue (replaces the FOMO screen frame; FOMO venue -> frame is back)
+  function jupCard(st) {
+    const j = st.jupiter || {}, v = st.venue || {}, f = j.last_fill, ps = j.positions || (j.position ? [j.position] : []);
+    const stc = j.status === "Active" ? "on" : j.status === "Funded" ? "ok" : "off";
+    let pv = 0, pnl = 0, anyL = false;
+    const rows = ps.map((p) => { const L = posLive(p); pv += L.value || 0; if (L.pnl != null) pnl += L.pnl; if (L.live) anyL = true;
+      return `<div class="jrow jpos" data-act="coin" data-mint="${esc(p.mint)}"><span class="jk">${sym(p.symbol, p.mint)}</span><span class="trunc">${money(L.value)} · <span class="${(L.pnl || 0) >= 0 ? "up" : "down"}">${L.pnl == null ? "–" : signedMoney(L.pnl)} · ${pct(L.chg, 1)}</span></span>${p.tx_sig ? `<a class="jsig" href="https://solscan.io/tx/${encodeURIComponent(p.tx_sig)}" target="_blank" rel="noopener noreferrer">tx ↗</a>` : ""}</div>`; }).join("");
+    // live equity: USDC + SOL gas value + open positions at the live price (falls back to the desk's last reading)
+    const eq = j.usdc != null ? j.usdc + (j.sol_usd || 0) + (ps.length ? pv : 0) : j.total;
+    const fv = f ? (f.kind === "bought" ? "Bought" : f.kind === "stopped" ? "Stopped out" : "Sold") : "";
+    const fillLine = f ? `<span class="trunc">${fv} ${sym(f.symbol, f.mint)}${f.value != null ? " · " + money(Math.abs(f.value)) : ""} · ${ago(f.ts)}</span>${f.tx_sig ? `<a class="jsig" href="https://solscan.io/tx/${encodeURIComponent(f.tx_sig)}" target="_blank" rel="noopener noreferrer">tx ↗</a>` : ""}`
+      : `<span class="mut">No Jupiter fills yet</span>`;
+    const links = (j.portfolio_url ? `<a class="jlink" href="${esc(j.portfolio_url)}" target="_blank" rel="noopener noreferrer">View on Jupiter Portfolio ↗</a>` : "")
+      + (j.solscan_url ? `<a class="jlink alt" href="${esc(j.solscan_url)}" target="_blank" rel="noopener noreferrer">Solscan ↗</a>` : "");
+    return `<h2 class="sec">Jupiter Portfolio <span class="fn">${anyL ? '<span class="fn live"><i></i>live</span> · ' : ""}${j.ts ? "wallet read " + ago(j.ts) : ""}</span></h2>
+      <div class="jcard glass">
+        <div class="jtop"><div class="jlogo">J</div><div class="jtx"><div class="jt1">Jupiter Ultra</div><div class="jt2">${esc(v.label || "Jupiter Ultra")}${j.stale ? " · reading is stale" : ""}</div></div>
+          <span class="jst ${stc}"><i></i>${esc(j.status || "Checking")}</span></div>
+        <div class="jeq"><span>Total equity</span><b>${money(eq)}</b></div>
+        <div class="jbal"><div><span>USDC cash</span><b>${money(j.usdc)}</b></div>
+          <div><span>SOL gas</span><b>${j.sol != null ? Number(j.sol).toFixed(4) : "–"}</b><em>${j.sol_usd != null ? money(j.sol_usd) : ""}</em></div>
+          <div><span>Positions</span><b>${money(ps.length ? pv : 0)}</b><em class="${pnl >= 0 ? "up" : "down"}">${ps.length ? signedMoney(pnl) : ""}</em></div></div>
+        ${rows || `<div class="jrow"><span class="jk">Positions</span><span class="mut">Idle — hunting</span></div>`}
+        <div class="jrow"><span class="jk">Last fill</span>${fillLine}</div>
+        ${links ? `<div class="jlinks">${links}</div>` : ""}
+      </div>`;
+  }
+  const ago = (ts) => { if (!ts) return "–"; const m = Math.max(0, (Date.now() / 1000 - ts) / 60); return m < 1 ? "just now" : m < 60 ? Math.round(m) + "m ago" : m < 1440 ? Math.round(m / 60) + "h ago" : Math.round(m / 1440) + "d ago"; };
   function frameNote(scr) {
     return scr.trade_live ? '<span class="fn live"><i></i>Updating every 15s · trade live</span>' : `<span class="fn">Updating every ${scr.published_every_s || 60}s</span>`;
   }
@@ -405,7 +444,7 @@
     const up = ((heroLive(st).pct) || 0) >= 0, unseen = a.length && a[0].ts > +(localStorage.getItem("desk.seen") || 0);
     const lastO = st.last_order, scr = st.screen || {};
     const trades = a.filter((r) => r.kind === "bought" || r.kind === "sold" || r.kind === "stopped");
-        const pos = st.positions || [], H = heroLive(st);
+        const pos = st.positions || [], H = heroLive(st), J = st.jupiter || {};
     const running = (st.bots || []).filter((b) => b.status === "running" || b.status === "degraded").length;
     return `
       <header class="pphead">
@@ -419,16 +458,17 @@
       <div id="searchbox"></div>
       <div class="home">
         <section class="hero glass" id="hero">
-          <div class="hlab">Total balance <span class="ter">· ${esc(st.balance_source || "")}</span><span class="lvchip off" data-lvchip></span></div>
+          <div class="hlab">Total balance <span class="ter">· ${esc(balSrc(st))}</span><span class="lvchip off" data-lvchip></span></div>
           <div class="balance"><span id="bal" class="tw"></span></div>
           <div class="hrow">
             ${H.pct != null ? `<span class="chg ${up ? "up" : "down"}" id="hchg">${heroChg(H)}</span><span class="mut" id="hsince">${sinceNight()}</span>` : '<span class="mut">Waiting for the first balance reading</span>'}
             ${H.mult != null ? `<span class="pill mult" id="hmult">${H.mult.toFixed(2)}×</span>` : ""}
           </div>
-          <div class="hstats">
-            <div><span>Cash</span><b>${money(st.cash)}</b></div>
-            <div><span>Positions</span><b id="hpos">${pos.length ? money(H.val) : "$0.00"}</b></div>
-            <div><span>Open P&amp;L</span><b id="hpnl" class="${H.pnl >= 0 ? "up" : "down"}">${pos.length ? signedMoney(H.pnl) : "–"}</b></div>
+          <div class="hstats${jupOn(st) ? " h4" : ""}">
+            <div><span>${jupOn(st) ? "USDC" : "Cash"}</span><b>${jupOn(st) && !jupBal(st) ? money(J.usdc) : money(st.cash)}</b></div>
+            ${jupOn(st) ? `<div><span>SOL gas</span><b>${J.sol != null ? Number(J.sol).toFixed(4) + " SOL" : "–"}</b></div>` : ""}
+            <div><span>Positions</span><b id="hpos">${H.n ? money(H.val) : "$0.00"}</b></div>
+            <div><span>Open P&amp;L</span><b id="hpnl" class="${H.pnl >= 0 ? "up" : "down"}">${H.n ? signedMoney(H.pnl) : "–"}</b></div>
           </div>
           <div class="chartbox"><canvas id="bchart"></canvas>${(!chart || (chart.points || []).length < 2) ? `<div class="chartnote">${chart ? "Waiting for the first trade" : ""}</div>` : ""}
             <button class="rpbtn" data-act="replay" aria-label="Replay trades">Replay</button></div>
@@ -443,7 +483,7 @@
           ${pos.length ? `<div class="plist">${pos.map(posCard).join("")}</div>` : S.demo ? "" : '<div class="empty glass"><b>No open positions</b>Risk is watching for the next entry.</div>'}
           ${whyCard(pos.length)}
         </section>
-        <section class="a-frame"${S.viewer ? " hidden" : ""}>
+        ${jupOn(st) ? `<section class="a-frame">${jupCard(st)}</section>` : `<section class="a-frame"${S.viewer ? " hidden" : ""}>
           <h2 class="sec">FOMO screen ${frameNote(scr)}</h2>
           <div class="live glass">
             <div class="frame" id="liveframe" data-act="full">
@@ -455,7 +495,7 @@
             </div>
             <div class="last">${lastO ? lastOrderLine(lastO) : '<span class="mut">No orders yet</span>'}</div>
           </div>
-        </section>
+        </section>`}
         <section class="a-trades">
           <h2 class="sec">Recent trades<button class="more" data-act="replay">Replay</button><button class="more" data-act="tab" data-tab="activity" style="margin-left:16px">See all</button></h2>
           ${trades.length ? `<div class="tlist glass">${trades.slice(0, 8).map(tradeRow).join("")}</div>` : '<div class="empty glass"><b>Waiting for the first trade</b>Scanner and Analyst are working; trades show up here.</div>'}
@@ -823,7 +863,7 @@
       <div class="vonly glass"><div class="t1">👀 VIEW ONLY</div><div class="t2">You're watching Yobel with a read-only link: balance, charts, replay, positions, history and bot activity. No controls, no settings, nothing here can trade.</div></div>
       <div class="grp">Desk</div><div class="list plain">
         <div class="row"><div class="tx"><div class="t1">Mode</div><div class="t2">${esc(st.mode || "–")}${st.mode === "LIVE" ? " · real money" : ""}</div></div></div>
-        <div class="row"><div class="tx"><div class="t1">Cash</div><div class="t2">${money(st.cash)}</div></div></div></div>
+        <div class="row"><div class="tx"><div class="t1">${jupOn(st) ? "USDC · Jupiter Ultra" : "Cash"}</div><div class="t2">${money(jupOn(st) && !jupBal(st) ? (st.jupiter || {}).usdc : st.cash)}</div></div></div></div>
       <div class="grp">Notifications</div><div class="list plain">${pushRow}</div><div class="ro p2msg" id="vmsg"></div>
       <div class="grp">Guide</div><div class="list plain"><button class="row" data-act="guide" style="width:100%;text-align:left"><div class="tx"><div class="t1">Yobel — how it works</div><div class="t2">The 5 bots, safety rules and Starship, in plain English</div></div><span class="ter">›</span></button></div>
       <div class="ter" style="font-size:12px;text-align:center;margin:20px 0">Last update ${hm(S.lastIxT)} · view only</div>`;
@@ -876,7 +916,7 @@
         <button role="radio" aria-checked="${md === "LIVE"}" class="${md === "LIVE" ? "on live" : ""}" data-act="mode" data-m="LIVE">🟢 LIVE</button></div>
       <div class="ro">Mode from the desk: <b>${esc(md)}</b>. ${md === "LIVE" ? "Real money." : "No real money."}</div>
       ${ctlRow()}
-      <div class="grp">Cash</div><div class="list plain"><div class="row"><div class="tx"><div class="t1">${money(ac.cash)}</div><div class="t2">${ac.mode === "PAPER" ? `PAPER start cash ${money(ac.paper_start_cash)}` : "from FOMO /balances"}</div></div></div></div>
+      <div class="grp">Cash</div><div class="list plain"><div class="row"><div class="tx"><div class="t1">${money(ac.mode !== "PAPER" && jupOn(S.state) && ac.cash_source !== "jupiter_ultra" ? (S.state.jupiter || {}).usdc : ac.cash)}</div><div class="t2">${ac.mode === "PAPER" ? `PAPER start cash ${money(ac.paper_start_cash)}` : jupOn(S.state) ? "USDC in the Jupiter Ultra trading wallet" : "from FOMO /balances"}</div></div></div></div>
       <div class="grp">FOMO</div><div class="list plain">
         ${fomoLink(ac.profile_url) ? `<a class="row" href="${esc(ac.profile_url)}" target="_blank" rel="noopener noreferrer"><div class="tx"><div class="t1">Your FOMO profile</div><div class="t2">@${esc(ac.fomo_handle)}</div></div><span class="ter">›</span></a>` : ""}
         ${fomoLink(ac.invite_url) ? `<button class="row" data-act="invite" style="width:100%;text-align:left"><div class="tx"><div class="t1">Invite a friend</div><div class="t2">Share your FOMO invite link</div></div><span class="ter">›</span></button>` : ""}
@@ -1600,7 +1640,7 @@
     const so = S.social, inv = so && so.invite && so.invite[0];
     return backBar("Account") + `<h1 class="title">Social</h1>
       <div class="grp">Invite</div><div class="list plain"><div class="row"><div class="tx"><div class="t1">Invite a friend to FOMO</div><div class="t2">${inv ? esc(inv.url.replace(/^https:\/\//, "")) : so ? "–" : "loading…"}</div></div>${inv ? `<button class="btn sm primary" data-act="p2invite">Share</button>` : ""}</div></div>
-      <div class="grp">Withdraw</div><div class="list plain"><div class="row"><div class="tx"><div class="t1">Withdraw in FOMO yourself</div><div class="t2">The desk never withdraws. Open FOMO and withdraw there.</div></div></div></div>`;
+      <div class="grp">Withdraw</div><div class="list plain">${jupOn(S.state) ? `${hwOwner() ? `<button class="row" data-act="hotwallet" style="width:100%;text-align:left"><div class="tx"><div class="t1">Withdraw from the Jupiter Ultra wallet</div><div class="t2">Owner only · Settings › Jupiter Ultra trading wallet</div></div><span class="ter">›</span></button>` : `<div class="row"><div class="tx"><div class="t1">Withdraw from the Jupiter Ultra wallet</div><div class="t2">Owner only, from Yobel Settings</div></div></div>`}` : ""}<div class="row"><div class="tx"><div class="t1">Withdraw in FOMO yourself</div><div class="t2">${jupOn(S.state) ? "Only if you still hold funds on FOMO (fallback venue)." : "The desk never withdraws. Open FOMO and withdraw there."}</div></div></div></div>`;
   }
   function setv(key) { const g = (S.files.settings || {}).groups || {}; for (const rows of Object.values(g)) for (const r of rows) if (r.key === key) return r.value; return null; }
   function curMode() { return (S.ctl.s && S.ctl.st === "ok" && S.ctl.s.mode) || (S.files.account && S.files.account.mode) || (S.state && S.state.mode); }
