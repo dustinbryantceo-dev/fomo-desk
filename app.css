@@ -522,6 +522,7 @@ html.tg .tabbar{padding-bottom:calc(6px + var(--sb))}
 
 /* ---- ✦ Starship Mode (2026-11-15) ---- */
 .tag.ss{color:#ffd9a8;background:linear-gradient(135deg,rgba(255,106,61,.28),rgba(220,182,117,.28));margin-right:4px}
+.tag.jup{color:#c9b896;background:rgba(226,195,141,.12);margin-left:6px;letter-spacing:.4px;font-weight:700}
 .tag.re{color:#d9f4ff;background:linear-gradient(135deg,rgba(80,180,220,.4),rgba(80,140,200,.28));margin-right:4px}
 
 .ssico{font-size:24px;line-height:1;flex:none;filter:drop-shadow(0 0 8px rgba(255,138,60,.45))}
