@@ -239,7 +239,7 @@
       const row = document.querySelector(`.prow[data-mint="${p.mint}"]`); if (!row) continue;
       const L = posLive(p), up = (L.chg || 0) >= 0;
       set($(".pval", row), money(L.value)); const c = $(".pchg", row); if (c) { set(c, `${L.pnl == null ? "–" : signedMoney(L.pnl)} · ${pct(L.chg, 1)}`); c.className = (up ? "up" : "down") + " pchg"; }
-      set($(".plv", row), stopLine(p, L)); row.classList.toggle("gain", up); row.classList.toggle("loss", !up);
+      set($(".plv", row), riskPlv(p, L)); row.classList.toggle("gain", up); row.classList.toggle("loss", !up);
     }
     const H = heroLive(st), hc = $("#hchg");
     if (hc) { set(hc, heroChg(H)); hc.className = "chg " + ((H.pct || 0) >= 0 ? "up" : "down"); }
@@ -374,6 +374,43 @@
   // Sell is allowed on FOMO positions and on desk-managed Jupiter Ultra positions. Never on a viewer link.
   const canSellPos = (p) => !!(p && !S.viewer && (p.venue !== "jupiter_ultra" || p.managed));
   const sellBtn = (p) => canSellPos(p) ? `<button class="btn red sm sellnow" data-act="sell" data-mint="${esc(p.mint)}" data-sym="${esc(p.symbol || "")}">Sell…</button>` : "";
+  const showPosRisk = (p) => !!(p && (p.venue !== "jupiter_ultra" || p.managed));
+  const riskSub = (p) => {
+    const bits = [money(p.size_usd) + " in"];
+    if (showPosRisk(p) && p.stop_price) bits.push("stop " + priceFmt(p.stop_price));
+    if (p.opened_at) bits.push(hm(p.opened_at));
+    return bits.join(" · ");
+  };
+  const riskPlv = (p, L) => {
+    if (!showPosRisk(p)) return "";
+    const bits = [stopLine(p, L)];
+    if (p.tp_done) bits.push("TP hit");
+    else bits.push("TP armed");
+    bits.push(p.trail_active ? "trailing" : "trail ready");
+    return bits.filter(Boolean).join(" · ");
+  };
+  const openPos = (mint) => ((S.state && S.state.positions) || []).find((x) => x.mint === mint && !x.closed_at) || null;
+  const rememberLookup = (rows) => { if (!S.lookup) S.lookup = {}; (rows || []).forEach((x) => { if (x && x.mint) S.lookup[x.mint] = x; }); };
+  const lookupRow = (mint) => (S.lookup && S.lookup[mint]) || null;
+  function kickLookup(mint) {
+    if (!mint || !canCtl()) return;
+    if (!S.lookup) S.lookup = {};
+    if (!S.lookupBusy) S.lookupBusy = {};
+    if (S.lookup[mint] || S.lookupBusy[mint]) return;
+    S.lookupBusy[mint] = true;
+    api("/api/lookup", { q: mint }, 15000).then((r) => {
+      const rows = (r && r.j && r.j.results) || [];
+      rememberLookup(rows);
+      const row = rows.find((x) => x.mint === mint);
+      if (!S.lookup[mint]) S.lookup[mint] = row || { mint, missing: true };
+    }).catch(() => { if (!S.lookup[mint]) S.lookup[mint] = { mint, missing: true }; })
+      .finally(() => { S.lookupBusy[mint] = false; const top = S.stack[S.stack.length - 1]; if (top && top.kind === "coin" && top.mint === mint) render(true); });
+  }
+  function fomoLeftoverLine(st) {
+    const fb = st && st.fomo_balance, val = fb ? (fb.value != null ? fb.value : fb.cash) : 0;
+    if (!(val > 0)) return "";
+    return `<div class="ro fomo-left">FOMO leftover ${money(val)} (stale)</div>`;
+  }
   const isManual = (x) => {
     if (!x) return false;
     const flag = String(x.flag || "").toLowerCase().replace(/[ _]+/g, "-");
@@ -406,12 +443,11 @@
   function srcTag(s) { return s === "gmgn_trend" ? '<span class="tag src">TREND 1H</span>' : s === "gmgn_hot" ? '<span class="tag src">HOT</span>' : ""; }
   function reTag(x) { return (x && (x.reentry || x.flag === "reentry")) ? '<span class="tag re">Re-entry</span>' : ""; }
   function posCard(p) {
-    const L = posLive(p), upp = (L.chg || 0) >= 0, jup = p.venue === "jupiter_ultra";
+    const L = posLive(p), upp = (L.chg || 0) >= 0;
     const tags = (p.starship ? '<span class="tag ss">✦ STARSHIP</span>' : "") + reTag(p) + manualBadge(p) + venueBadge(p) + (p.tp_done ? '<span class="tag tp">TP HIT</span>' : "") + (p.trail_active ? '<span class="tag sell">TRAILING</span>' : "");
-    const sub = jup ? `${money(p.size_usd)} in${p.opened_at ? " · " + hm(p.opened_at) : ""}` : `${money(p.size_usd)} in · stop ${priceFmt(p.stop_price)}${p.opened_at ? " · " + hm(p.opened_at) : ""}`;
     return `<div class="prow ${upp ? "gain" : "loss"}" data-act="coin" data-mint="${esc(p.mint)}">
       <div class="pic">${sym(p.symbol, p.mint).slice(0, 1)}</div>
-      <div class="ptx"><div class="psym">${sym(p.symbol, p.mint)} ${tags}</div><div class="psub">${sub}</div><div class="psub plv">${jup ? "" : esc(stopLine(p, L))}</div></div>
+      <div class="ptx"><div class="psym">${sym(p.symbol, p.mint)} ${tags}</div><div class="psub">${riskSub(p)}</div><div class="psub plv">${esc(riskPlv(p, L))}</div></div>
       <div class="ppl"><div class="pval">${money(L.value)}</div><div class="${upp ? "up" : "down"} pchg">${L.pnl == null ? "–" : signedMoney(L.pnl)} · ${pct(L.chg, 1)}</div></div>${sellBtn(p)}</div>`;
   }
   // 30 Nov: Home card while Jupiter Ultra is the primary venue (replaces the FOMO screen frame; FOMO venue -> frame is back)
@@ -420,11 +456,14 @@
     const stc = j.status === "Active" ? "on" : j.status === "Funded" ? "ok" : "off";
     let pv = 0, pnl = 0, anyL = false;
     const rows = ps.map((p) => { const L = posLive(p); pv += L.value || 0; if (L.pnl != null) pnl += L.pnl; if (L.live) anyL = true;
-      return `<div class="jrow jpos" data-act="coin" data-mint="${esc(p.mint)}"><span class="jk">${sym(p.symbol, p.mint)}</span><span class="trunc">${money(L.value)} · <span class="${(L.pnl || 0) >= 0 ? "up" : "down"}">${L.pnl == null ? "–" : signedMoney(L.pnl)} · ${pct(L.chg, 1)}</span></span>${sellBtn(p)}${p.tx_sig ? `<a class="jsig" href="https://solscan.io/tx/${encodeURIComponent(p.tx_sig)}" target="_blank" rel="noopener noreferrer">tx ↗</a>` : ""}</div>`; }).join("");
+      const risk = showPosRisk(p) ? `<div class="jrisk">${esc(riskPlv(p, L))}</div>` : "";
+      return `<div class="jrow jpos" data-act="coin" data-mint="${esc(p.mint)}"><span class="jk">${sym(p.symbol, p.mint)}</span><span class="trunc">${money(L.value)} · <span class="${(L.pnl || 0) >= 0 ? "up" : "down"}">${L.pnl == null ? "–" : signedMoney(L.pnl)} · ${pct(L.chg, 1)}</span>${risk}</span>${sellBtn(p)}${p.tx_sig ? `<a class="jsig" href="https://solscan.io/tx/${encodeURIComponent(p.tx_sig)}" target="_blank" rel="noopener noreferrer">tx ↗</a>` : ""}</div>`; }).join("");
     // live equity: USDC + SOL gas value + open positions at the live price (falls back to the desk's last reading)
     const eq = j.usdc != null ? j.usdc + (j.sol_usd || 0) + (ps.length ? pv : 0) : j.total;
     const fv = f ? (f.kind === "bought" ? "Bought" : f.kind === "stopped" ? "Stopped out" : "Sold") : "";
-    const fillLine = f ? `<span class="trunc">${fv} ${sym(f.symbol, f.mint)}${manualBadge(f)}${f.value != null ? " · " + money(Math.abs(f.value)) : ""} · ${ago(f.ts)}</span>${f.tx_sig ? `<a class="jsig" href="https://solscan.io/tx/${encodeURIComponent(f.tx_sig)}" target="_blank" rel="noopener noreferrer">tx ↗</a>` : ""}`
+    const fillPos = f && (ps.find((p) => p.mint === f.mint) || openPos(f.mint));
+    const fillWhen = f && f.ts ? (typeof trWhen !== "undefined" ? trWhen.format(new Date(f.ts * 1000)) : hm(f.ts)) : "";
+    const fillLine = f ? `<span class="trunc">${fv} ${sym(f.symbol, f.mint)}${manualBadge(f)}${f.value != null ? " · " + money(Math.abs(f.value)) : ""}${fillWhen ? " · " + fillWhen : ""}</span>${sellBtn(fillPos)}${f.tx_sig ? `<a class="jsig" href="https://solscan.io/tx/${encodeURIComponent(f.tx_sig)}" target="_blank" rel="noopener noreferrer">tx ↗</a>` : ""}`
       : `<span class="mut">No Jupiter fills yet</span>`;
     const links = (j.portfolio_url ? `<a class="jlink" href="${esc(j.portfolio_url)}" target="_blank" rel="noopener noreferrer">View on Jupiter Portfolio ↗</a>` : "")
       + (j.solscan_url ? `<a class="jlink alt" href="${esc(j.solscan_url)}" target="_blank" rel="noopener noreferrer">Solscan ↗</a>` : "");
@@ -855,7 +894,7 @@
   function viewCoin(mint) {
     const c = S.files["coin/" + mint];
     if (c === undefined) return backBar("Back") + sk(34, "60%") + sk(20, "40%", 8) + sk(48, "50%", 12, 16) + sk(220) + `<div class="stats">${sk(52, "auto", 14, 0).repeat(3)}</div>`;
-    if (c === null) return backBar("Back") + `<div class="empty"><b>Not published</b>The desk only publishes coins it looked at tonight.</div>`;
+    if (c === null) return viewCoinLookup(mint);
     const p = c.position, CL = coinLive(Object.assign({ mint }, c)), since = CL.since;
     return `${backBar("Back")}
       <div class="coinhead"><div class="nm">${esc(c.name || c.symbol)}</div>${paperPill()}</div>
@@ -870,6 +909,33 @@
             : canCtl() && String(c.chain || "solana").toLowerCase() === "solana" ? `<button class="btn primary" data-act="buy" data-mint="${esc(mint)}" data-sym="${esc(c.symbol || "")}">Buy…</button>` : ""}</div>
       <div class="btns" style="margin-top:8px"><button class="btn" data-act="audit" data-mint="${esc(mint)}">Audit</button>${hasReplay(mint) ? `<button class="btn" data-act="rptrade" data-mint="${esc(mint)}">Replay trade</button>` : ""}${canCtl() ? `<button class="btn" data-act="why" data-mint="${esc(mint)}">Why? (Analyst)</button>` : ""}</div>
       <div id="whybox"></div>`;
+  }
+
+  function viewCoinLookup(mint) {
+    const p = openPos(mint) || ((S.state && S.state.positions) || []).find((x) => x.mint === mint) || null;
+    const lk = lookupRow(mint);
+    kickLookup(mint);
+    if (!lk && (S.lookupBusy && S.lookupBusy[mint]) && canCtl()) {
+      return backBar("Back") + `<div class="coinhead"><div class="nm">${esc((p && p.symbol) || mint.slice(0, 8))}</div>${paperPill()}</div>`
+        + sk(20, "40%", 8) + sk(48, "50%", 12, 16) + `<div class="stats">${sk(52, "auto", 14, 0).repeat(3)}</div>`
+        + `<div class="ro">Looking up this mint on DexScreener…</div>`;
+    }
+    const name = (lk && !lk.missing && (lk.name || lk.symbol)) || (p && p.symbol) || mint.slice(0, 8);
+    const sy = (lk && lk.symbol) || (p && p.symbol);
+    const px = (lk && lk.price_usd) || (p && p.price);
+    const CL = coinLive({ mint, price: px, position: p });
+    const link = (lk && lk.link) || (p && p.link);
+    const missing = !lk || lk.missing;
+    return `${backBar("Back")}
+      <div class="coinhead"><div class="nm">${esc(name)}</div>${paperPill()}</div>
+      <div class="sub">${sym(sy, mint)} · Solana${lk && lk.pool_age_min != null ? " · pool " + ageS(lk.pool_age_min) : ""} · DexScreener lookup</div>
+      <div class="price">${px != null ? priceFmt(px) : "–"}</div>
+      ${missing ? `<div class="empty"><b>${canCtl() ? "No DexScreener quote yet" : "Not in tonight's published list"}</b>You can still open the venue or trade this mint.</div>` : ""}
+      <div class="stats"><div><span>Price</span><b>${usdS(lk && lk.price_usd)}</b></div><div><span>Liquidity</span><b>${usdS(lk && lk.liquidity_usd)}</b></div><div><span>24h volume</span><b>${usdS(lk && lk.volume_h24)}</b></div></div>
+      ${p ? `<div class="card poscard"><div class="tx" style="flex:1"><div class="t1">Your position · ${money(p.size_usd)} in · Executor</div><div class="t2 mut" style="font-size:13px;margin-top:3px">${esc(riskPlv(p, posLive(p)) || ("now " + money(CL.live && p.tokens != null && px ? p.tokens * px : p.value_usd)))}</div></div></div>` : `<div class="card poscard"><span class="mut">No open position</span></div>`}
+      <div class="btns">${coinHref(link, mint) || jupUrl(mint) ? `<a class="btn" href="${esc(coinHref(link, mint) || jupUrl(mint))}" target="_blank" rel="noopener noreferrer">Open on ${venueName()}</a>` : ""}
+        ${p ? (canSellPos(Object.assign({ symbol: sy }, p)) ? `<button class="btn red" data-act="sell" data-mint="${esc(mint)}" data-sym="${esc(sy || "")}">Sell…</button>` : "")
+            : canCtl() ? `<button class="btn primary" data-act="buy" data-mint="${esc(mint)}" data-sym="${esc(sy || "")}">Buy…</button>` : ""}</div>`;
   }
 
   function viewAudit(mint) {
@@ -953,10 +1019,7 @@
       <div class="ro">Mode from the desk: <b>${esc(md)}</b>. ${md === "LIVE" ? "Real money." : "No real money."}</div>
       ${ctlRow()}
       <div class="grp">Cash</div><div class="list plain"><div class="row"><div class="tx"><div class="t1">${money(ac.mode !== "PAPER" && jupOn(S.state) && ac.cash_source !== "jupiter_ultra" ? (S.state.jupiter || {}).usdc : ac.cash)}</div><div class="t2">${ac.mode === "PAPER" ? `PAPER start cash ${money(ac.paper_start_cash)}` : jupOn(S.state) ? "USDC in the Jupiter Ultra trading wallet" : "from FOMO /balances"}</div></div></div></div>
-      <div class="grp">FOMO</div><div class="list plain">
-        ${fomoLink(ac.profile_url) ? `<a class="row" href="${esc(ac.profile_url)}" target="_blank" rel="noopener noreferrer"><div class="tx"><div class="t1">Your FOMO profile</div><div class="t2">@${esc(ac.fomo_handle)}</div></div><span class="ter">›</span></a>` : ""}
-        ${fomoLink(ac.invite_url) ? `<button class="row" data-act="invite" style="width:100%;text-align:left"><div class="tx"><div class="t1">Invite a friend</div><div class="t2">Share your FOMO invite link</div></div><span class="ter">›</span></button>` : ""}
-      </div>
+      ${fomoLeftoverLine(st)}
       ${canCtl() ? `<div class="grp">Control</div><div class="list plain">
         <button class="row" data-act="settingsv" style="width:100%;text-align:left"><div class="tx"><div class="t1">Settings</div><div class="t2">Stop, take profit, trail, sizes… same as /set, with confirm</div></div><span class="ter">›</span></button>
         <div class="row"><div class="tx"><div class="t1">👀 Viewer link</div><div class="t2">${viewerLine()}</div></div></div>
@@ -1147,9 +1210,9 @@
     if (r.status !== 200 || !r.j.ok) return `<div class="grp">All of Solana</div><div class="empty" style="margin-bottom:12px">${esc((r.j && r.j.message) || apiErr(r))}</div>`;
     const rows = r.j.results || [];
     if (!rows.length) return `<div class="grp">All of Solana</div><div class="empty" style="margin-bottom:12px">No Solana coin on DexScreener matches "${esc(v)}"</div>`;
-    const known = new Set(((S.files.coins || {}).rows || []).map((x) => x.mint));
+    rememberLookup(rows);
     return `<div class="grp">All of Solana <span class="ter">· DexScreener · by liquidity × volume · search never buys</span></div><div class="list lklist" style="margin-bottom:12px">${rows.map((x) => `
-      <div class="row lkrow" ${known.has(x.mint) ? `data-act="coin" data-mint="${esc(x.mint)}"` : ""}><div class="ic">${sym(x.symbol, x.mint).slice(0, 1)}</div>
+      <div class="row lkrow" data-act="coin" data-mint="${esc(x.mint)}"><div class="ic">${sym(x.symbol, x.mint).slice(0, 1)}</div>
         <div class="tx"><div class="t1">${esc(x.symbol || "?")} <span class="mut">${esc(x.name || "")}</span>${x.copycat ? ` <span class="tag sell">COPYCAT?</span>` : x.copies ? ` <span class="tag tp">${esc(x.copies)} copycat${x.copies === 1 ? "" : "s"}</span>` : ""}${x.thin ? ` <span class="tag sell">THIN</span>` : ""}</div>
           <div class="t2">${esc(x.mint.slice(0, 6))}…${esc(x.mint.slice(-4))} · ${usdS(x.price_usd)} · liq ${usdS(x.liquidity_usd)} · vol ${usdS(x.volume_h24)} · ${ageS(x.pool_age_min)}</div>
           <div class="t2">${esc((x.dex || []).join(", ") || "-")}${x.launcher && x.launcher !== "-" ? " · " + esc(x.launcher) : ""} · ${deskVerdict(x.desk)}</div></div>
@@ -1360,7 +1423,7 @@
           <button class="sw ${w.enabled ? "on" : ""}" data-act="wtoggle" aria-pressed="${!!w.enabled}" aria-label="Trading window"><i></i></button></div>
         <div class="row qrow"><label>From <input type="time" id="wa" value="${esc(w.start)}"></label><label>to <input type="time" id="wb" value="${esc(w.end)}"></label><button class="btn sm" data-act="wsave">Save</button></div></div>
       <div class="p2note">Hours are <b>Rome time</b> (the server runs UTC; summer/winter time is handled). ${w.enabled ? `With the window ON the desk <b>sells every open position at ${esc(w.end)}</b>.` : "Saving hours doesn't turn the window on."}</div>
-      <div class="ro" style="margin-top:14px">Sells, stops and take profits always run; timers and the window only stop <b>new</b> buys. A risk stop (the night loss limit, or FOMO logged out) always wins.<br>Telegram: /window · /window hours 22-06 · /pausebuys 2h · /buysfor 3h · /stopbuys 23:30 · /canceltimer</div>`;
+      <div class="ro" style="margin-top:14px">Sells, stops and take profits always run; timers and the window only stop <b>new</b> buys. A risk stop (the night loss limit, or the trading venue going down) always wins.<br>Telegram: /window · /window hours 22-06 · /pausebuys 2h · /buysfor 3h · /stopbuys 23:30 · /canceltimer</div>`;
   }
   function winTick() {
     document.querySelectorAll("[data-cd]").forEach((el) => {
@@ -1732,8 +1795,9 @@
   }
   function openFull() {
     if (!S.screenUrl) return;
-    const f = $("#full"), link = fomoLink(S.state && S.state.screen && S.state.screen.link);
-    f.innerHTML = `<div class="bar2"><button class="back" id="fclose">${ICON.back}Done</button><div style="flex:1"></div>${link ? `<a class="fomo" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Open on FOMO</a>` : ""}</div><img src="${S.screenUrl}" alt="">`;
+    const f = $("#full"), scr = S.state && S.state.screen, mint = scr && (scr.mint || scr.token);
+    const link = coinHref(scr && scr.link, mint) || (mint ? jupUrl(mint) : fomoLink(scr && scr.link));
+    f.innerHTML = `<div class="bar2"><button class="back" id="fclose">${ICON.back}Done</button><div style="flex:1"></div>${link ? `<a class="fomo" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Open on ${venueName()}</a>` : ""}</div><img src="${S.screenUrl}" alt="">`;
     f.hidden = false; const img = $("img", f);
     let scale = 1, tx = 0, ty = 0, pts = new Map(), d0 = 0, s0 = 1, last = null;
     const apply = () => (img.style.transform = `translate(calc(-50% + ${tx}px), calc(-50% + ${ty}px)) scale(${scale})`);
@@ -1813,7 +1877,7 @@
   // iPhone: push only works in the home-screen app (iOS 16.4+), and the permission prompt needs a tap.
   const EVLAB = { buy: ["Buy filled", "A bot or you bought"], exit: ["Sell / exit", "Trail, time or manual exit"], tp: ["Take profit", "First take profit hit"], stop: ["Stop loss", "Stopped out"],
     report: ["Night report", "Night over, morning report"], desk_down: ["Desk down / STANDBY", "No heartbeat for 2 min, and back up"], risk_pause: ["Risk pause", "Buys stopped by a risk rule"],
-    lockout: ["Wrong-token lockout", "Someone tried bad control tokens"], alert: ["Other desk alerts", "FOMO code screen, Chrome, safety box"], control: ["Your app actions", "Mode, buy/sell sent, settings, pause"],
+    lockout: ["Wrong-token lockout", "Someone tried bad control tokens"], alert: ["Other desk alerts", "Login code screen, Chrome, safety box"], control: ["Your app actions", "Mode, buy/sell sent, settings, pause"],
     maintenance: ["Maintenance / updates", "Update starting, and updated ✓ when it's back"], timer: ["Buy timer", "Timer started, cancelled, and when it ends"],
     window: ["Trading window", "Window turned on / off, hours changed"],
     starship: ["✦ Starship Mode", "On / off, timer end, loss-cap auto-off"], starship_trade: ["✦ Starship trades", "Each Starship buy, take profit and exit"],

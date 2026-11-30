@@ -301,10 +301,17 @@ html.tg-fs .yo-fsbtn{color:var(--gold)}
 
 /* 30 Nov webfix4: Manual/Dustin badge + Sell on Home / Jupiter / Trades cards */
 .tag.manual{color:#2a1c04;background:linear-gradient(90deg,#ffe3a0,#f5c76b);letter-spacing:.2px}
-.sellnow{flex:none;align-self:center;min-height:32px;padding:0 10px;font-size:13px;font-weight:700;z-index:2;margin-left:8px}
+.sellnow{flex:none;align-self:center;min-height:36px;min-width:52px;padding:0 12px;font-size:14px;font-weight:700;z-index:3;margin-left:8px;white-space:nowrap;position:relative;pointer-events:auto}
 .prow{align-items:center}
-.jrow.jpos{align-items:center;gap:8px}
+.plist .prow{overflow:visible}
+.jrow.jpos{align-items:center;gap:8px;flex-wrap:wrap}
 .jrow .sellnow{margin-left:auto}
+.jrow .jrisk{display:block;font-size:11px;color:var(--ter);margin-top:2px;white-space:normal}
+.tropen .sellnow,.jrow.jpos .sellnow,.plist .sellnow{flex:0 0 auto}
+@media (max-width:899px){
+  .plist:has(.prow + .prow) .prow{padding-right:10px}
+  .plist .sellnow,.jrow .sellnow,.tropen .sellnow{min-height:40px}
+}
 .tropen{margin:0 0 14px}
 .tropen .row{align-items:center}
 .trchip.trx{flex:1.15}
