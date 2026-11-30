@@ -1,4 +1,4 @@
-// replay.js - Yobel Replay, SIMPLE (MEM-28, Dustin 15:36: "take off the replay animations; simple and easy is good").
+// replay.js - Devout Keeper Replay, SIMPLE (MEM-28, Dustin 15:36: "take off the replay animations; simple and easy is good").
 // A static chart: the price line with BUY / TP / TRAIL / STOP / EXIT / MOONBAG markers, a short list of what happened (CET) and the P&L.
 // Optional scrubber (drag to read any moment). No playback, no easing, no animated labels, no effects. Local only: nothing written, nothing sent.
 // Data = what the desk already publishes: replay/index + replay/<id> (price line + steps), chart/1D|1W|ALL (balance).
@@ -21,10 +21,10 @@ const Replay = (() => {
   const clock = (ts) => fT.format(new Date(ts * 1000)), hhmm = (ts) => fH.format(new Date(ts * 1000));
   const stamp = (ts) => fD.format(new Date(ts * 1000)) + " " + hhmm(ts);
   const dur = (s) => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h}h ${m}m` : m ? `${m}m ${s % 60}s` : `${s}s`; };
-  const BOT = { scanner: "#e0bd82", analyst: "#dab16b", brain: "#ff802b", executor: "#f7cb6b", risk: "#ff4d6d", desk: "#8e8e93" };
+  const BOT = { scanner: "#c5cdd6", analyst: "#9aa8b8", brain: "#e8eef4", executor: "#d5dbe3", risk: "#ff4d6d", desk: "#8e8e93" };
   const botColor = (n) => { const b = ((B.S.state && B.S.state.bots) || []).find((x) => x.name === n); return (b && b.color) || BOT[n] || "#8e8e93"; };
   const botName = (n) => ({ scanner: "Scanner", analyst: "Analyst", brain: "Brain", executor: "Executor", risk: "Risk", desk: "Desk" }[n] || n);
-  const KC = { buy: "#f7c967", tp: "#f7cc6e", trail: "#e0bd82", stop: "#ff4d6d", manual: "#ddb775", exit: "#ddb775", moonbag_on: "#e2c38c", moonbag: "#e2c38c", breakeven: "#ffd60a" };
+  const KC = { buy: "#d5dbe3", tp: "#c5cdd6", trail: "#9aa8b8", stop: "#ff4d6d", manual: "#b7c0c9", exit: "#b7c0c9", moonbag_on: "#e8eef4", moonbag: "#e8eef4", breakeven: "#ffd60a" };
   const KL = { buy: "BUY", tp: "TP", trail: "TRAIL", stop: "STOP", manual: "EXIT", exit: "EXIT", moonbag_on: "MOON", breakeven: "BE" };
   const SRC = { migration: "migration feed", near_grad: "near-graduation feed", x_trend: "X trend", jup_recent: "Jupiter feed", launchlab: "LaunchLab", smart_money: "smart-money wallets", helius_pool: "new-pool stream", gmgn_trend: "trending list (1h)", gmgn_hot: "hot list (5m / searched)" };
   const srcTag = (s) => (s === "gmgn_trend" ? ' <span class="tag src">TREND 1H</span>' : s === "gmgn_hot" ? ' <span class="tag src">HOT</span>' : "");
@@ -179,10 +179,10 @@ const Replay = (() => {
     g.lineJoin = "round"; g.lineCap = "round";
     const band = (y0, y1, col, fill) => { g.save(); g.beginPath(); g.rect(ml, y0, pw, y1 - y0); g.clip(); path(); g.strokeStyle = col; g.lineWidth = 2.2; g.stroke(); g.lineTo(pts[pts.length - 1][0], mt + ph); g.lineTo(pts[0][0], mt + ph); g.closePath();
       const gr = g.createLinearGradient(0, mt, 0, mt + ph); gr.addColorStop(0, fill); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fill(); g.restore(); };
-    band(0, ey, "#f7cb6b", "rgba(247,203,107,.2)"); band(ey, h, "#ff4d6d", "rgba(255,77,109,.14)");
+    band(0, ey, "#d5dbe3", "rgba(213,219,227,.2)"); band(ey, h, "#ff4d6d", "rgba(255,77,109,.14)");
     const lanes = [];     // close markers stack their tags instead of overlapping
     D._marks.forEach((m) => { const x = X(m.ts), y = Y(m.price), col = KC[m.kind]; g.strokeStyle = col; g.globalAlpha = .3; g.lineWidth = 1; g.beginPath(); g.moveTo(x, mt); g.lineTo(x, mt + ph); g.stroke(); g.globalAlpha = 1;
-      g.fillStyle = "#0b0906"; g.beginPath(); g.arc(x, y, 6.5, 0, 7); g.fill(); g.fillStyle = col; g.beginPath(); g.arc(x, y, 4.8, 0, 7); g.fill();
+      g.fillStyle = "#0b0d10"; g.beginPath(); g.arc(x, y, 6.5, 0, 7); g.fill(); g.fillStyle = col; g.beginPath(); g.arc(x, y, 4.8, 0, 7); g.fill();
       const lab = KL[m.kind], tw = g.measureText(lab).width + 10, lx = Math.min(Math.max(x - tw / 2, ml), ml + pw - tw);
       let ln = 0; while (lanes[ln] != null && lanes[ln] > lx - 3) ln++; lanes[ln] = lx + tw; const ly = mt + 2 + ln * 15;
       g.fillStyle = col; rr(g, lx, ly, tw, 13, 3); g.fill(); g.fillStyle = "#1a1204"; g.textAlign = "center"; g.fillText(lab, lx + tw / 2, ly + 7); });
@@ -228,9 +228,9 @@ const Replay = (() => {
     const pts = R.pts.map((p) => [X(p[0]), Y(p[1])]), path = () => { g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); };
     g.lineJoin = "round"; const band = (y0, y1, col, fill) => { g.save(); g.beginPath(); g.rect(ml, y0, pw, y1 - y0); g.clip(); path(); g.strokeStyle = col; g.lineWidth = 2.2; g.stroke(); g.lineTo(pts[pts.length - 1][0], mt + ph); g.lineTo(pts[0][0], mt + ph); g.closePath();
       const gr = g.createLinearGradient(0, mt, 0, mt + ph); gr.addColorStop(0, fill); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fill(); g.restore(); };
-    band(0, sy, "#f7cb6b", "rgba(247,203,107,.2)"); band(sy, h, "#ff4d6d", "rgba(255,77,109,.14)");
+    band(0, sy, "#d5dbe3", "rgba(213,219,227,.2)"); band(sy, h, "#ff4d6d", "rgba(255,77,109,.14)");
     for (const t of R.trades) { if (!t.t_close) continue; const x = X(Math.min(Math.max(t.t_close, R.t0), R.t1)), y = Y(priceAt(R.pts, t.t_close)), win = (t.pnl_usd || 0) >= 0;
-      g.fillStyle = "#0b0906"; g.beginPath(); g.arc(x, y, 5.2, 0, 7); g.fill(); g.fillStyle = win ? "#f7cb6b" : "#ff4d6d"; g.beginPath(); g.arc(x, y, 3.8, 0, 7); g.fill(); }
+      g.fillStyle = "#0b0d10"; g.beginPath(); g.arc(x, y, 5.2, 0, 7); g.fill(); g.fillStyle = win ? "#3ddc8a" : "#ff4d6d"; g.beginPath(); g.arc(x, y, 3.8, 0, 7); g.fill(); }
     if (R.pos < R.t1 - 0.5) { const cx = X(R.pos); g.strokeStyle = "rgba(255,255,255,.7)"; g.lineWidth = 1.2; g.setLineDash([3, 4]); g.beginPath(); g.moveTo(cx, mt - 4); g.lineTo(cx, mt + ph); g.stroke(); g.setLineDash([]); g.fillStyle = "#ffffff"; g.beginPath(); g.arc(cx, Y(priceAt(R.pts, R.pos)), 4, 0, 7); g.fill(); }
     g.fillStyle = "rgba(238,229,210,.42)"; for (let i = 0; i <= 3; i++) { const t = R.t0 + (R.t1 - R.t0) * i / 3; g.textAlign = i === 0 ? "left" : i === 3 ? "right" : "center"; g.fillText(hhmm(t), ml + pw * i / 3, h - 7); }
   }

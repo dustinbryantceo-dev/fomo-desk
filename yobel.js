@@ -1,5 +1,5 @@
-// yobel.js - the Yobel theme layer (MEM-24): time-aware sky, tap ripples, pull-to-refresh, tab swipe, number count-ups,
-// the shofar celebration burst (+ optional synth horn, OFF by default). Light: one canvas per burst, rAF only while it runs,
+// yobel.js - theme layer (MEM-24): time-aware sky, tap ripples, pull-to-refresh, tab swipe, number count-ups,
+// celebration burst (+ optional synth tone, OFF by default). Light: one canvas per burst, rAF only while it runs,
 // nothing here touches data or trading. Everything respects prefers-reduced-motion.
 const Yobel = (() => {
   "use strict";
@@ -15,7 +15,7 @@ const Yobel = (() => {
     const p = hourFmt.formatToParts(new Date()); const h = +p.find((x) => x.type === "hour").value % 24, m = +p.find((x) => x.type === "minute").value;
     return h + m / 60;
   }
-  // 0 until 04:30, ramps to 1 at 06:30, back to 0 at 08:30: the sky is clearly warm inside 05:00-08:00
+  // 0 until 04:30, ramps to 1 at 06:30, back to 0 at 08:30: a cool dawn wash inside 05:00-08:00
   function dawnAmount(h = berlinHour()) { return h <= 4.5 || h >= 8.5 ? 0 : h < 6.5 ? (h - 4.5) / 2 : (8.5 - h) / 2; }
   let lastDawn = -1;
   function sky() {
@@ -103,9 +103,16 @@ const Yobel = (() => {
     document.addEventListener("touchend", end, { passive: true }); document.addEventListener("touchcancel", () => { mode = null; if (ptr) { ptr.style.opacity = 0; } }, { passive: true });
   }
 
-  // ---------- the shofar: a synthesized horn (two detuned saws through a sweeping low-pass). OFF by default. ----------
-  const soundOn = () => localStorage.getItem("desk.yobel.sound") === "1";
-  function setSound(on) { localStorage.setItem("desk.yobel.sound", on ? "1" : "0"); if (on) shofar(true); }
+  // ---------- celebration tone: two detuned saws through a sweeping low-pass. OFF by default. ----------
+  const SOUND_KEY = "desk.devoutkeeper.sound";
+  const soundOn = () => {
+    try {
+      let v = localStorage.getItem(SOUND_KEY);
+      if (v == null) { v = localStorage.getItem("desk.yobel.sound"); if (v != null) localStorage.setItem(SOUND_KEY, v); }
+      return v === "1";
+    } catch (e) { return false; }
+  };
+  function setSound(on) { try { localStorage.setItem(SOUND_KEY, on ? "1" : "0"); } catch (e) {} if (on) shofar(true); }
   let AC = null;
   function audio() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === "suspended") AC.resume(); return AC; } catch { return null; } }
   function shofar(force) {

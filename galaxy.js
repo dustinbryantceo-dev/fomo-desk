@@ -1,4 +1,4 @@
-// galaxy.js - the Yobel starfield backdrop. One fixed canvas behind the app: three layers of silver and white stars at different depths
+// galaxy.js - the Devout Keeper starfield backdrop. One fixed canvas behind the app: three layers of silver and white stars at different depths
 // plus a few soft nebula wisps (pre-rendered sprites). They drift slowly and react to scrolling (parallax + a little streaking) on iPhone and
 // desktop, and to the mouse on desktop. Cheap on purpose: ~150 dots + 4 sprites per frame, 20 fps when idle, 60 fps while scrolling,
 // no loop at all when the tab is hidden, the replay is open or prefers-reduced-motion is on (then one still frame).

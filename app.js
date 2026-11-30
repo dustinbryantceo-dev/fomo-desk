@@ -1,4 +1,4 @@
-// app.js - Yobel, the desk on the iPhone (STEP 10, restyled 2026-11-15), hosting plan B (DECISIONS #26).
+// app.js - Devout Keeper, the desk on the iPhone (STEP 10, restyled 2026-11-15), hosting plan B (DECISIONS #26).
 // Reads encrypted files from the public repo with desk-crypto.js, polls every 15 s (no SSE).
 // Live prices (MEM-20): between those polls the app asks DexScreener's public API for the prices of the open positions (every 2.5 s while the tab is visible)
 // and recomputes value / P&L / stop distance here from the entry price and tokens in the payload. No secrets, no desk load; Jupiter price is the fallback.
@@ -314,7 +314,7 @@
       }
     }
     const left = m.eta_ts ? Math.ceil((m.eta_ts * 1000 - Date.now()) / 60000) : null;
-    const txt = m.state === "updating" ? `🛠️ Updating… ${m.what || "Yobel"} · ${left == null ? "back soon" : left > 0 ? `back in ~${left} min` : "almost done"}`
+    const txt = m.state === "updating" ? `🛠️ Updating… ${m.what || "Devout Keeper"} · ${left == null ? "back soon" : left > 0 ? `back in ~${left} min` : "almost done"}`
       : m.state === "done" ? `Updated ✓${m.version ? " · " + m.version : ""}` : "⚠️ Update not confirmed · the desk is being checked";
     if (el.classList.contains("out")) return;
     el.className = "maint " + m.state; el.dataset.k = m.state; el.dataset.ts = key;
@@ -352,10 +352,10 @@
       ${sk(24, "40%", 8, 26)}<div style="display:flex;gap:10px">${sk(170, "76%", 16)}${sk(170, "24%", 16)}</div>`;
   }
 
-  // ---------- Yobel: home ----------
+  // ---------- Devout Keeper: home ----------
   // Header mark: tilted-crown chrome heart (icons/mark.webp + mark@2x.webp).
-  const MARK_SRC = "icons/mark.webp?v=43";
-  const LOGO = `<img src="${MARK_SRC}" srcset="icons/mark.webp?v=43 1x, icons/mark@2x.webp?v=43 2x" class="pplogo" alt="Yobel" width="40" height="40">`;
+  const MARK_SRC = "icons/mark.webp?v=44";
+  const LOGO = `<img src="${MARK_SRC}" srcset="icons/mark.webp?v=44 1x, icons/mark@2x.webp?v=44 2x" class="pplogo" alt="Devout Keeper" width="40" height="40">`;
   const STAR = (window.Yobel && Yobel.STAR) || "\u2726";
   const yoTag = () => (window.Yobel ? Yobel.tagline() : "late night grind");
   // desk up = fresh data from the last poll; otherwise the badge says STANDBY (never "offline")
@@ -512,7 +512,7 @@
     const running = (st.bots || []).filter((b) => b.status === "running" || b.status === "degraded").length;
     return `
       <header class="pphead">
-        <div class="brand">${LOGO}<div><div class="bname">Yobel</div><div class="btag"><b>${yoTag()}</b> · ${running}/5 online</div></div></div>
+        <div class="brand">${LOGO}<div><div class="bname">Devout Keeper</div><div class="btag"><b>${yoTag()}</b> · ${running}/5 online</div></div></div>
         <div class="navsp"></div>${S.viewer ? '<span class="vbadge">👀 VIEW ONLY</span>' : ""}<span id="mbadge">${modeBadge()}</span>
         ${canCtl() ? `<button class="iconbtn ${pausedNow().size ? "paused" : ""}" data-act="bots" aria-label="Pause or resume bots">${pausedNow().size ? ICON.play : ICON.pause}${pausedNow().size ? '<i class="dot amber"></i>' : ""}</button>` : ""}
         ${window.Yobel && Yobel.fsShow() ? '<button class="iconbtn yo-fsbtn" data-act="fs" aria-label="Full screen" title="Full screen (F)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>' : ""}
@@ -565,7 +565,7 @@
           ${trades.length ? `<div class="tlist glass">${trades.slice(0, 8).map(tradeRow).join("")}</div>` : '<div class="empty glass"><b>Waiting for the first trade</b>Scanner and Analyst are working; trades show up here.</div>'}
         </section>
         <section class="a-xtr">${xTrendsCard()}</section>
-        <section class="a-guide"><button class="guidecard glass" data-act="guide"><img src="icons/icon-192.png?v=43" alt=""><span class="gt"><b>Yobel — how it works</b><span>The 5 bots, safety rules and Starship, in plain English</span></span><span class="go">›</span></button></section>
+        <section class="a-guide"><button class="guidecard glass" data-act="guide"><img src="icons/icon-192.png?v=44" alt=""><span class="gt"><b>Devout Keeper — how it works</b><span>The 5 bots, safety rules and Starship, in plain English</span></span><span class="go">›</span></button></section>
         <section class="a-feed">
           <h2 class="sec">Live feed <span class="count">· buys, sells, skips</span></h2>
           ${a.length ? `<div class="feed glass">${a.slice(0, 12).map(feedRow).join("")}</div>` : '<div class="empty glass">Nothing yet tonight</div>'}
@@ -573,7 +573,7 @@
       </div>`;
   }
 
-  // ---------- Yobel: balance tween (ease-out 900 ms; reduced motion = set) ----------
+  // ---------- Devout Keeper: balance tween (ease-out 900 ms; reduced motion = set) ----------
   function tween(el, to) {
     if (to == null || isNaN(to)) { el.textContent = "–"; el.dataset.n = ""; return; }
     const from = el.dataset.n === undefined || el.dataset.n === "" ? null : +el.dataset.n;
@@ -586,8 +586,8 @@
     el._raf = requestAnimationFrame(step);
   }
 
-  // ---------- Yobel: trade effects, from diffing activity rows + positions between polls ----------
-  // buy -> violet pulse; winning close (take profit, or a stop / exit in profit) -> gold shofar burst + gold edge; loss -> rose pulse + shake; sell -> violet ring
+  // ---------- Devout Keeper: trade effects, from diffing activity rows + positions between polls ----------
+  // buy -> silver pulse; winning close (take profit, or a stop / exit in profit) -> chrome burst + silver edge; loss -> rose pulse + shake; sell -> silver ring
   const FX = { seen: null, pos: null, queue: [] };
   // ---------- trade sounds (mp3, sounds/): buy.mp3 on a new buy, win.mp3 on a take profit or a close in profit, loss.mp3 on a close at a loss ----------
   // Driven only by fxDiff's NEW events (the first snapshot only seeds the known ids, so opening the app is silent), each event once, never while the
@@ -666,7 +666,7 @@
     el.innerHTML = `<b>${esc(t)}</b> ${esc(s)}${r && r.value ? ` <span>${esc(String(r.value).split(" · ")[0])}</span>` : ""}`;
     document.body.appendChild(el); setTimeout(() => el.classList.add("out"), 2600); setTimeout(() => el.remove(), 3200);
   }
-  // ---------- Yobel effects (yobel.js): a gold shofar burst on a winning close, violet pulses on buy / exit, rose on a loss ----------
+  // ---------- theme effects (yobel.js): a chrome burst on a winning close, silver pulses on buy / exit, rose on a loss ----------
   const warmFx = () => true;
   function arcade(kind, anchor, onImpact) { if (window.Yobel) Yobel.burst(kind, anchor, onImpact); }
 
@@ -715,7 +715,7 @@
       const barTxt = !o ? `Waiting for a dip -${b.dip_pct ?? 15}%` : o.status === "clicking" ? `Clicking ${o.side === "buy" ? "Buy" : "Sell"}...` : o.status === "done" ? `✓ ${o.side === "buy" ? "Bought" : "Sold"} · verified` : `${esc(o.side)} ${esc(o.status)}`;
       body = `<div class="big">${b.trades ?? 0} trades</div><div class="line">${barTxt}</div><div class="bar"><b style="width:${o && o.status === "done" ? 100 : o ? 55 : 8}%"></b></div>`;
     } else if (b.name === "risk") {
-      body = `<div class="big">${b.guarding ? "Guarding" : "Nothing open"}</div><div class="line"><span class="pill mono red">stop -${b.stop_pct ?? 25}%</span><span class="pill mono green">trail ${b.trail_pct ?? 40}%</span></div>
+      body = `<div class="big">${b.guarding ? "Guarding" : "Nothing open"}</div><div class="line"><span class="pill mono red">stop -${b.stop_pct ?? 25}%</span><span class="pill mono ok">trail ${b.trail_pct ?? 40}%</span></div>
         <div class="line">${b.guarding ? b.guarding + " open position" + (b.guarding > 1 ? "s" : "") : "Watching for positions"}</div>`;
     }
     return `<div class="card bot" ${full ? "" : `data-act="tab" data-tab="bots"`}><div class="head">${st}<span style="color:${esc(b.color || "#ffffff")}">${esc(b.title || b.name)}</span><span class="ter" style="margin-left:auto;font-weight:400;font-size:13px">${esc(b.status || "off")}</span></div>${body}</div>`;
@@ -740,7 +740,7 @@
     if (!rows || !rows.length) return '<div class="t2" style="padding:6px 0">No skips</div>';
     const max = Math.max(...rows.map((r) => r.coins)) || 1;
     return rows.slice(0, n).map((r) => `<div class="row" style="min-height:40px;padding:6px 0"><div class="tx"><div class="t1" style="font-size:15px">${esc(r.label)}${r.rug ? ' <span class="tag">🛡️ rug safety</span>' : ""}</div>
-      <div style="height:6px;border-radius:3px;background:var(--c3,#333333);margin-top:4px"><div style="height:6px;border-radius:3px;width:${Math.round((100 * r.coins) / max)}%;background:var(--accent,#e1c088)"></div></div></div><div class="rv">${r.coins}</div></div>`).join("");
+      <div style="height:6px;border-radius:3px;background:var(--c3,#333333);margin-top:4px"><div style="height:6px;border-radius:3px;width:${Math.round((100 * r.coins) / max)}%;background:var(--accent,#c5cdd6)"></div></div></div><div class="rv">${r.coins}</div></div>`).join("");
   }
   function skipCard() {
     const s = S.files["skips"];
@@ -961,12 +961,12 @@
       : `<div class="row"><div class="tx"><div class="t1">Trade alerts on this phone</div><div class="t2">${v.sub ? "On: buys, sells, take profits, stops" : "Off · buys, sells, take profits and stops only"}</div></div>
           <button class="sw ${v.sub ? "on" : ""}" data-act="vpush" aria-pressed="${!!v.sub}" aria-label="Trade alerts"><i></i></button></div>`;
     return `<h1 class="title">Account</h1>
-      <div class="vonly glass"><div class="t1">👀 VIEW ONLY</div><div class="t2">You're watching Yobel with a read-only link: balance, charts, replay, positions, history and bot activity. No controls, no settings, nothing here can trade.</div></div>
+      <div class="vonly glass"><div class="t1">👀 VIEW ONLY</div><div class="t2">You're watching Devout Keeper with a read-only link: balance, charts, replay, positions, history and bot activity. No controls, no settings, nothing here can trade.</div></div>
       <div class="grp">Desk</div><div class="list plain">
         <div class="row"><div class="tx"><div class="t1">Mode</div><div class="t2">${esc(st.mode || "–")}${st.mode === "LIVE" ? " · real money" : ""}</div></div></div>
         <div class="row"><div class="tx"><div class="t1">${jupOn(st) ? "USDC · Jupiter Ultra" : "Cash"}</div><div class="t2">${money(jupOn(st) && !jupBal(st) ? (st.jupiter || {}).usdc : st.cash)}</div></div></div></div>
       <div class="grp">Notifications</div><div class="list plain">${pushRow}</div><div class="ro p2msg" id="vmsg"></div>
-      <div class="grp">Guide</div><div class="list plain"><button class="row" data-act="guide" style="width:100%;text-align:left"><div class="tx"><div class="t1">Yobel — how it works</div><div class="t2">The 5 bots, safety rules and Starship, in plain English</div></div><span class="ter">›</span></button></div>
+      <div class="grp">Guide</div><div class="list plain"><button class="row" data-act="guide" style="width:100%;text-align:left"><div class="tx"><div class="t1">Devout Keeper — how it works</div><div class="t2">The 5 bots, safety rules and Starship, in plain English</div></div><span class="ter">›</span></button></div>
       <div class="ter" style="font-size:12px;text-align:center;margin:20px 0">Last update ${hm(S.lastIxT)} · view only</div>`;
   }
   async function vFetch(path, body) {
@@ -1029,14 +1029,14 @@
         <button class="row" data-act="report" style="width:100%;text-align:left"><div class="tx"><div class="t1">Morning report</div><div class="t2">Last night's Page</div></div><span class="ter">›</span></button>
       </div>` : ""}
       ${S.tg ? `<div class="grp">Home Screen</div>${tgHomeRow()}` : ""}
-      <div class="yoabout"><div class="yh"><img src="icons/icon-192.png?v=43" alt=""><div><b>Yobel</b><div class="yt">Jubilee · the year debts were cancelled</div></div></div>
-        <p>Yobel is Hebrew for Jubilee: the year debts were cancelled and people went free, announced with the blast of a ram's horn, the shofar. This desk is for the late-night, early-morning grinder making something out of nothing. When a trade closes in profit, the horn sounds.</p></div>
-      <div class="grp">Sound</div><div class="list plain"><button class="row" data-act="sfx" style="width:100%;text-align:left"><div class="tx"><div class="t1">Trade sounds</div><div class="t2">A sound for every buy, win and loss while the app is open · on by default</div></div><span class="switch ${sfxOn() ? "on" : ""}"></span></button><button class="row" data-act="sfxtest" style="width:100%;text-align:left"><div class="tx"><div class="t1">Play test sounds</div><div class="t2">Buy, then win, then loss</div></div><span class="ter">›</span></button><button class="row" data-act="yosound" style="width:100%;text-align:left"><div class="tx"><div class="t1">Shofar on a win</div><div class="t2">A soft horn when a trade closes in profit · off by default</div></div><span class="switch ${window.Yobel && Yobel.soundOn() ? "on" : ""}"></span></button></div>
-      <div class="grp">Guide</div><div class="list plain"><button class="row" data-act="guide" style="width:100%;text-align:left"><div class="tx"><div class="t1">Yobel — how it works</div><div class="t2">The 5 bots, safety rules and Starship, in plain English</div></div><span class="ter">›</span></button></div>
+      <div class="yoabout"><div class="yh"><img src="icons/icon-192.png?v=44" alt=""><div><b>Devout Keeper</b><div class="yt">The heart stays on the sleeve</div></div></div>
+        <p>A keeper holds the post. Devout means you stay in it — honestly, not untouched. The heart stays visible, even after it's been marked. Calm under pressure. Proof the night can be done.</p></div>
+      <div class="grp">Sound</div><div class="list plain"><button class="row" data-act="sfx" style="width:100%;text-align:left"><div class="tx"><div class="t1">Trade sounds</div><div class="t2">A sound for every buy, win and loss while the app is open · on by default</div></div><span class="switch ${sfxOn() ? "on" : ""}"></span></button><button class="row" data-act="sfxtest" style="width:100%;text-align:left"><div class="tx"><div class="t1">Play test sounds</div><div class="t2">Buy, then win, then loss</div></div><span class="ter">›</span></button><button class="row" data-act="yosound" style="width:100%;text-align:left"><div class="tx"><div class="t1">Tone on a win</div><div class="t2">A soft tone when a trade closes in profit · off by default</div></div><span class="switch ${window.Yobel && Yobel.soundOn() ? "on" : ""}"></span></button></div>
+      <div class="grp">Guide</div><div class="list plain"><button class="row" data-act="guide" style="width:100%;text-align:left"><div class="tx"><div class="t1">Devout Keeper — how it works</div><div class="t2">The 5 bots, safety rules and Starship, in plain English</div></div><span class="ter">›</span></button></div>
       <div class="grp">Effects</div><div class="list plain"><button class="row" data-act="fxdemo" style="width:100%;text-align:left"><div class="tx"><div class="t1">Trade effects</div><div class="t2">Preview buy, take profit, stop loss and exit on Home · no trade</div></div><span class="ter">›</span></button></div>
       <div class="grp">Notifications</div><div class="list plain">
         ${canCtl() ? `<button class="row" data-act="notif" style="width:100%;text-align:left"><div class="tx"><div class="t1">Notifications</div><div class="t2">Push to this phone · which events · quiet hours · Telegram alerts</div></div><span class="ter">›</span></button>`
-          : `<div class="row"><div class="tx"><div class="t1">Notifications</div><div class="t2">Open your Yobel link with the control token to set up push</div></div></div>`}
+          : `<div class="row"><div class="tx"><div class="t1">Notifications</div><div class="t2">Open your Devout Keeper link with the control token to set up push</div></div></div>`}
         <div class="row"><div class="tx"><div class="t1">Telegram</div><div class="t2">${ac.pushes && ac.pushes.telegram ? "connected" : "not connected"}</div></div></div>
         <div class="row"><div class="tx"><div class="t1">Watch in Grok Bot</div><div class="t2">Open the Grok Bot app to watch the bot's computer live</div></div></div>
       </div>
@@ -1250,7 +1250,7 @@
       down: ["bad", "Desk unreachable", "No answer from the desk. Check the connection and try again"],
       badtoken: ["bad", "Desk refused this device", "The control token on this phone is wrong or old. Open the new link"],
       locked: ["bad", "Desk unreachable", "Too many tries: the desk is ignoring this device for a few minutes"],
-      notoken: ["mut", "No control token on this device", "Open your Yobel link with the control token to switch mode from here"],
+      notoken: ["mut", "No control token on this device", "Open your Devout Keeper link with the control token to switch mode from here"],
       idle: ["mut", "Checking the desk…", ""] }[c.st] || ["mut", "Checking the desk…", ""];
     let extra = "";
     if (s && c.st === "ok") {
@@ -1623,11 +1623,11 @@
   const hwNum = (v, d) => v == null ? "…" : Number(v).toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: Math.min(2, d) });
   function viewHotWallet() {
     const head = backBar("Settings") + `<h1 class="title">Trading wallet</h1>`;
-    if (!hwOwner()) return head + `<div class="empty"><b>Owner only</b>Open your Yobel link with the control token on this phone.</div>`;
+    if (!hwOwner()) return head + `<div class="empty"><b>Owner only</b>Open your Devout Keeper link with the control token on this phone.</div>`;
     const w = S.hw.w;
     if (!w) return head + (S.hw.err ? `<div class="empty"><b>Can't load the wallet</b>${esc(S.hw.err)}</div>` : sk(60) + sk(60));
     const venue = w.venue === "jupiter_ultra" ? "Jupiter Ultra (FOMO fallback " + (w.fomo_fallback ? "on" : "off") + ")" : "FOMO";
-    return head + `<div class="ro">Yobel's own Solana hot wallet on the server. New LIVE buys run on Jupiter Ultra from here once it holds USDC + a little SOL; until then they stay on FOMO.</div>
+    return head + `<div class="ro">Devout Keeper's own Solana hot wallet on the server. New LIVE buys run on Jupiter Ultra from here once it holds USDC + a little SOL; until then they stay on FOMO.</div>
       <div class="grp">Deposit address</div><div class="list plain">
         <div class="row"><div class="tx"><div class="t1" style="word-break:break-all;font-family:ui-monospace,monospace;font-size:13px">${esc(w.address || "no wallet yet")}</div><div class="t2">Send USDC (Solana) and ~0.05 SOL for fees</div></div>
         ${w.address ? `<button class="btn" data-act="hwcopy">Copy</button>` : ""}</div></div>
@@ -1642,7 +1642,7 @@
   }
   function hwWithdraw() {
     if (!hwOwner()) return toast("Owner only");
-    sheet(`<div class="p2t">Withdraw funds</div><div class="ro">From Yobel's trading wallet. Double-check the address: Solana transfers can't be undone.</div>
+    sheet(`<div class="p2t">Withdraw funds</div><div class="ro">From Devout Keeper's trading wallet. Double-check the address: Solana transfers can't be undone.</div>
       <div class="btns"><button class="btn primary" data-hwa="USDC">USDC</button><button class="btn" data-hwa="SOL">SOL</button></div><input type="hidden" id="hwasset" value="USDC">
       <input id="hwamt" class="livein p2in" inputmode="decimal" type="text" placeholder="Amount" autocomplete="off">
       <input id="hwdest" class="livein p2in" type="text" placeholder="Destination Solana address" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -1739,7 +1739,7 @@
     const so = S.social, inv = so && so.invite && so.invite[0];
     return backBar("Account") + `<h1 class="title">Social</h1>
       <div class="grp">Invite</div><div class="list plain"><div class="row"><div class="tx"><div class="t1">Invite a friend to FOMO</div><div class="t2">${inv ? esc(inv.url.replace(/^https:\/\//, "")) : so ? "–" : "loading…"}</div></div>${inv ? `<button class="btn sm primary" data-act="p2invite">Share</button>` : ""}</div></div>
-      <div class="grp">Withdraw</div><div class="list plain">${jupOn(S.state) ? `${hwOwner() ? `<button class="row" data-act="hotwallet" style="width:100%;text-align:left"><div class="tx"><div class="t1">Withdraw from the Jupiter Ultra wallet</div><div class="t2">Owner only · Settings › Jupiter Ultra trading wallet</div></div><span class="ter">›</span></button>` : `<div class="row"><div class="tx"><div class="t1">Withdraw from the Jupiter Ultra wallet</div><div class="t2">Owner only, from Yobel Settings</div></div></div>`}` : ""}<div class="row"><div class="tx"><div class="t1">Withdraw in FOMO yourself</div><div class="t2">${jupOn(S.state) ? "Only if you still hold funds on FOMO (fallback venue)." : "The desk never withdraws. Open FOMO and withdraw there."}</div></div></div></div>`;
+      <div class="grp">Withdraw</div><div class="list plain">${jupOn(S.state) ? `${hwOwner() ? `<button class="row" data-act="hotwallet" style="width:100%;text-align:left"><div class="tx"><div class="t1">Withdraw from the Jupiter Ultra wallet</div><div class="t2">Owner only · Settings › Jupiter Ultra trading wallet</div></div><span class="ter">›</span></button>` : `<div class="row"><div class="tx"><div class="t1">Withdraw from the Jupiter Ultra wallet</div><div class="t2">Owner only, from Devout Keeper Settings</div></div></div>`}` : ""}<div class="row"><div class="tx"><div class="t1">Withdraw in FOMO yourself</div><div class="t2">${jupOn(S.state) ? "Only if you still hold funds on FOMO (fallback venue)." : "The desk never withdraws. Open FOMO and withdraw there."}</div></div></div></div>`;
   }
   function setv(key) { const g = (S.files.settings || {}).groups || {}; for (const rows of Object.values(g)) for (const r of rows) if (r.key === key) return r.value; return null; }
   function curMode() { return (S.ctl.s && S.ctl.st === "ok" && S.ctl.s.mode) || (S.files.account && S.files.account.mode) || (S.state && S.state.mode); }
@@ -1826,7 +1826,7 @@
   function openGuide() {
     if ($("#guidev")) return;
     const d = document.createElement("div"); d.id = "guidev"; d.className = "guidev";
-    d.innerHTML = `<div class="gbar"><button data-gclose>✕ Close</button><b>Yobel — how it works</b><a href="guide.html" target="_blank" rel="noopener">Open ↗</a></div><iframe src="guide.html" title="Yobel guide"></iframe>`;
+    d.innerHTML = `<div class="gbar"><button data-gclose>✕ Close</button><b>Devout Keeper — how it works</b><a href="guide.html" target="_blank" rel="noopener">Open ↗</a></div><iframe src="guide.html" title="Devout Keeper guide"></iframe>`;
     d.querySelector("[data-gclose]").onclick = () => { d.remove(); if (history.state && history.state.guide) history.back(); };
     document.body.appendChild(d); history.pushState({ d: S.stack.length, guide: 1 }, "");
   }
@@ -1840,7 +1840,7 @@
     const h = location.hash.slice(1).split("&").filter((x) => x && x !== "fx=demo").join("&");
     history.replaceState(history.state, "", location.pathname + location.search + (h ? "#" + h : ""));
   }
-  const DEMO = { buy: ["Buy", "bronze pulse"], tp: ["Win", "gold shofar burst"], stop: ["Stop loss", "rose pulse + shake"], sell: ["Exit", "violet ring"] };
+  const DEMO = { buy: ["Buy", "silver pulse"], tp: ["Win", "chrome burst"], stop: ["Stop loss", "rose pulse + shake"], sell: ["Exit", "silver ring"] };
   const demoRow = () => `<div class="prow gain demo" id="demorow"><div class="pic">★</div>
       <div class="ptx"><div class="psym">SAMPLE <span class="tag demo">PREVIEW</span></div><div class="psub">Not a real position · no trade</div></div>
       <div class="ppl"><div class="pval">$0.00</div><div class="pchg mut">effects demo</div></div></div>`;
@@ -1908,10 +1908,10 @@
   const tgHomeRow = () => S.tg ? `<div class="list plain" id="tghome"><div class="row"><div class="tx"><div class="t1">Get the real app: send /install</div><div class="t2">In this chat send /install, then press and hold the link → Open in Safari → Share → Add to Home Screen. That app gets iPhone notifications.</div></div></div></div>` : "";
   function envNote(env) {
     const N = {
-      telegram: ["Telegram's in-app browser can't show notifications", "Open Yobel from its icon on your Home Screen, then Account → Notifications → Enable. No icon yet? Send /install in the Telegram chat. Your settings below still work from here."],
-      iostab: ["Notifications need the home-screen app", "On iPhone, Safari tabs can't get push. In Safari tap Share → Add to Home Screen, then open Yobel from that icon and come back here. (Already added? Open it from the icon, not from Safari.)"],
+      telegram: ["Telegram's in-app browser can't show notifications", "Open Devout Keeper from its icon on your Home Screen, then Account → Notifications → Enable. No icon yet? Send /install in the Telegram chat. Your settings below still work from here."],
+      iostab: ["Notifications need the home-screen app", "On iPhone, Safari tabs can't get push. In Safari tap Share → Add to Home Screen, then open Devout Keeper from that icon and come back here. (Already added? Open it from the icon, not from Safari.)"],
       unsupported: ["This browser can't do web push", "On iPhone you need iOS 16.4 or newer and the home-screen app. Telegram alerts keep working meanwhile."],
-      denied: ["Notifications are blocked for Yobel", "iPhone: Settings → Notifications → Yobel → Allow Notifications, then come back and tap Enable."] }[env];
+      denied: ["Notifications are blocked for Devout Keeper", "iPhone: Settings → Notifications → Devout Keeper → Allow Notifications, then come back and tap Enable."] }[env];
     return N ? `<div class="p2note warn"><b>${esc(N[0])}</b><br>${esc(N[1])}</div>` : "";
   }
   function viewNotif() {
@@ -1946,13 +1946,13 @@
     // the permission prompt first, straight from the tap (iOS refuses it later in the promise chain)
     let perm;
     try { perm = PF() ? await PF().requestPermission() : await Notification.requestPermission(); } catch { perm = "default"; }
-    if (perm !== "granted") { render(true); return nfMsg(perm === "denied" ? "Blocked. iPhone: Settings → Notifications → Yobel → Allow." : "Not allowed. Tap Enable again and choose Allow."); }
+    if (perm !== "granted") { render(true); return nfMsg(perm === "denied" ? "Blocked. iPhone: Settings → Notifications → Devout Keeper → Allow." : "Not allowed. Tap Enable again and choose Allow."); }
     nfMsg("Turning on push…");
     let sub;
     try {
       const reg = await swReg();
       sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(S.nf.key) }));
-    } catch (e) { if (btn) btn.disabled = false; return nfMsg("This phone couldn't turn push on (" + esc(e.name || "error") + "). Close Yobel fully, reopen it from the icon and try again."); }
+    } catch (e) { if (btn) btn.disabled = false; return nfMsg("This phone couldn't turn push on (" + esc(e.name || "error") + "). Close Devout Keeper fully, reopen it from the icon and try again."); }
     const r = await api("/api/push/subscribe", { subscription: sub.toJSON ? sub.toJSON() : sub });
     if (r.status !== 200) { if (btn) btn.disabled = false; return nfMsg(apiErr(r)); }
     S.nf.sub = true; S.nf.devices = r.j.devices; haptic("success"); render(true); nfMsg("Push is on. Tap Send test to check.");
@@ -1987,7 +1987,7 @@
   function tgSwitch() {
     const on = !!(S.nf && S.nf.prefs && S.nf.prefs.telegram);
     if (!on) return prefSwitch({ telegram: true }, "Telegram alerts on");
-    const sh = sheet(`<div class="p2t">Turn Telegram alerts off?</div><div class="ro">Telegram stops getting desk messages (fills, alerts, reports). This app's notifications become the only channel, so check Send test works first. Telegram commands and the Yobel button keep working. Telegram gets one last message saying it's off.</div>
+    const sh = sheet(`<div class="p2t">Turn Telegram alerts off?</div><div class="ro">Telegram stops getting desk messages (fills, alerts, reports). This app's notifications become the only channel, so check Send test works first. Telegram commands and the Devout Keeper button keep working. Telegram gets one last message saying it's off.</div>
       <div class="btns" style="margin-top:12px"><button class="btn primary" id="tgoff">Turn off</button></div>`);
     $("#tgoff").onclick = () => { closeSheet(); prefSwitch({ telegram: false }, "Telegram alerts off"); };
     return sh;
