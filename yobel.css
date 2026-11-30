@@ -298,3 +298,13 @@ html.tg-fs .yo-fsbtn{color:var(--gold)}
 .jlinks{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 .jlink{flex:1;min-width:150px;text-align:center;padding:10px 12px;border-radius:14px;font-weight:700;font-size:14px;text-decoration:none;color:#1a1306;background:linear-gradient(145deg,#ffe3a1,#f5c76b 50%,#c99a3c)}
 .jlink.alt{flex:0 0 auto;min-width:0;color:var(--gold);background:transparent;border:1px solid rgba(245,199,107,.35)}
+
+/* 30 Nov webfix4: Manual/Dustin badge + Sell on Home / Jupiter / Trades cards */
+.tag.manual{color:#2a1c04;background:linear-gradient(90deg,#ffe3a0,#f5c76b);letter-spacing:.2px}
+.sellnow{flex:none;align-self:center;min-height:32px;padding:0 10px;font-size:13px;font-weight:700;z-index:2;margin-left:8px}
+.prow{align-items:center}
+.jrow.jpos{align-items:center;gap:8px}
+.jrow .sellnow{margin-left:auto}
+.tropen{margin:0 0 14px}
+.tropen .row{align-items:center}
+.trchip.trx{flex:1.15}

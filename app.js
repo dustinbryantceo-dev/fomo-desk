@@ -371,6 +371,23 @@
   }
   const isTP = (r) => r.kind === "sold" && /take ?profit|\btp\b/i.test((r.subtitle || "") + " " + (r.reason || ""));
   const venueBadge = (x) => (x && x.venue === "jupiter_ultra") ? '<span class="tag jup">Jupiter Ultra</span>' : "";
+  // Sell is allowed on FOMO positions and on desk-managed Jupiter Ultra positions. Never on a viewer link.
+  const canSellPos = (p) => !!(p && !S.viewer && (p.venue !== "jupiter_ultra" || p.managed));
+  const sellBtn = (p) => canSellPos(p) ? `<button class="btn red sm sellnow" data-act="sell" data-mint="${esc(p.mint)}" data-sym="${esc(p.symbol || "")}">Sell…</button>` : "";
+  const isManual = (x) => {
+    if (!x) return false;
+    const flag = String(x.flag || "").toLowerCase().replace(/[ _]+/g, "-");
+    if (flag === "manual-test" || flag === "manual" || flag === "dustin-requested" || flag === "dustin") return true;
+    const blob = [x.flag, x.title, x.subtitle, x.reason, x.tag].filter(Boolean).join(" ").toLowerCase();
+    return /manual[_ -]?test|dustin[- ]requested|\bdustin-requested\b/.test(blob) || /(^|[^a-z])manual([^a-z]|$)/.test(blob);
+  };
+  const manualFromIx = (r) => {
+    if (!r || !r.mint) return false;
+    const ix = ((S.files["replay/index"] || {}).trades) || [];
+    return ix.some((t) => t.mint === r.mint && isManual(t) && (!r.ts || !t.t_open || (r.ts >= t.t_open - 180 && r.ts <= (t.t_close || t.t_open) + 180)));
+  };
+  const rowManual = (r) => isManual(r) || manualFromIx(r);
+  const manualBadge = (r) => rowManual(r) ? '<span class="tag manual">Manual</span>' : "";
   const tradeTag = (r) => r.kind === "bought" ? '<span class="tag buy">BUY</span>' : r.kind === "stopped" ? '<span class="tag stop">STOP</span>'
     : isTP(r) ? '<span class="tag tp">TAKE PROFIT</span>' : /trail/i.test(r.subtitle || "") ? '<span class="tag sell">TRAIL</span>' : '<span class="tag sell">SELL</span>';
   function tradeRow(r) {
@@ -378,24 +395,24 @@
     const val = String(r.value || ""), neg = /^-/.test(val);
     return `<div class="trow ${cls}" data-act="coin" data-mint="${esc(r.mint)}" data-aid="${esc(r.id)}">
       <div class="tsym">${sym((r.title || "").split(" ").slice(1).join(" ") || null, r.mint)}</div>
-      <div class="tmid">${tradeTag(r)}${venueBadge(r)}<span class="tsub">${esc((r.subtitle || "").replace(/^Executor · \d\d:\d\d$/, "Executor"))}</span></div>
+      <div class="tmid">${tradeTag(r)}${manualBadge(r)}${venueBadge(r)}<span class="tsub">${esc((r.subtitle || "").replace(/^Executor · \d\d:\d\d$/, "Executor"))}</span></div>
       <div class="tval ${k === "bought" ? "" : neg ? "down" : "up"}">${esc(val.split(" · ")[0])}<small>${hm(r.ts)}<span data-lvt="${esc(r.id)}">${esc(tradeLive(r))}</span></small></div></div>`;
   }
   function feedRow(r) {
     const k = r.kind, cls = k === "bought" ? "buy" : k === "stopped" ? "stop" : k === "sold" ? (isTP(r) ? "tp" : "sell") : "skip";
-    return `<div class="frow ${cls}" data-act="${k === "rejected" ? "audit" : "coin"}" data-mint="${esc(r.mint)}"><i></i><span class="ft trunc"><b>${esc(r.title)}</b>${venueBadge(r)} <span class="mut">${esc(r.subtitle || "")}</span></span><span class="fv">${esc(k === "rejected" ? "skip" : String(r.value || "").split(" · ")[0])}</span><span class="fts">${hm(r.ts)}</span></div>`;
+    return `<div class="frow ${cls}" data-act="${k === "rejected" ? "audit" : "coin"}" data-mint="${esc(r.mint)}"><i></i><span class="ft trunc"><b>${esc(r.title)}</b>${manualBadge(r)}${venueBadge(r)} <span class="mut">${esc(r.subtitle || "")}</span></span><span class="fv">${esc(k === "rejected" ? "skip" : String(r.value || "").split(" · ")[0])}</span><span class="fts">${hm(r.ts)}</span></div>`;
   }
   // where a coin came from: the trending scout's two lists (gmgn.py; tags gmgn_trend / gmgn_hot)
   function srcTag(s) { return s === "gmgn_trend" ? '<span class="tag src">TREND 1H</span>' : s === "gmgn_hot" ? '<span class="tag src">HOT</span>' : ""; }
   function reTag(x) { return (x && (x.reentry || x.flag === "reentry")) ? '<span class="tag re">Re-entry</span>' : ""; }
   function posCard(p) {
     const L = posLive(p), upp = (L.chg || 0) >= 0, jup = p.venue === "jupiter_ultra";
-    const tags = (p.starship ? '<span class="tag ss">✦ STARSHIP</span>' : "") + reTag(p) + venueBadge(p) + (p.tp_done ? '<span class="tag tp">TP HIT</span>' : "") + (p.trail_active ? '<span class="tag sell">TRAILING</span>' : "");
+    const tags = (p.starship ? '<span class="tag ss">✦ STARSHIP</span>' : "") + reTag(p) + manualBadge(p) + venueBadge(p) + (p.tp_done ? '<span class="tag tp">TP HIT</span>' : "") + (p.trail_active ? '<span class="tag sell">TRAILING</span>' : "");
     const sub = jup ? `${money(p.size_usd)} in${p.opened_at ? " · " + hm(p.opened_at) : ""}` : `${money(p.size_usd)} in · stop ${priceFmt(p.stop_price)}${p.opened_at ? " · " + hm(p.opened_at) : ""}`;
     return `<div class="prow ${upp ? "gain" : "loss"}" data-act="coin" data-mint="${esc(p.mint)}">
       <div class="pic">${sym(p.symbol, p.mint).slice(0, 1)}</div>
       <div class="ptx"><div class="psym">${sym(p.symbol, p.mint)} ${tags}</div><div class="psub">${sub}</div><div class="psub plv">${jup ? "" : esc(stopLine(p, L))}</div></div>
-      <div class="ppl"><div class="pval">${money(L.value)}</div><div class="${upp ? "up" : "down"} pchg">${L.pnl == null ? "–" : signedMoney(L.pnl)} · ${pct(L.chg, 1)}</div></div></div>`;
+      <div class="ppl"><div class="pval">${money(L.value)}</div><div class="${upp ? "up" : "down"} pchg">${L.pnl == null ? "–" : signedMoney(L.pnl)} · ${pct(L.chg, 1)}</div></div>${sellBtn(p)}</div>`;
   }
   // 30 Nov: Home card while Jupiter Ultra is the primary venue (replaces the FOMO screen frame; FOMO venue -> frame is back)
   function jupCard(st) {
@@ -403,11 +420,11 @@
     const stc = j.status === "Active" ? "on" : j.status === "Funded" ? "ok" : "off";
     let pv = 0, pnl = 0, anyL = false;
     const rows = ps.map((p) => { const L = posLive(p); pv += L.value || 0; if (L.pnl != null) pnl += L.pnl; if (L.live) anyL = true;
-      return `<div class="jrow jpos" data-act="coin" data-mint="${esc(p.mint)}"><span class="jk">${sym(p.symbol, p.mint)}</span><span class="trunc">${money(L.value)} · <span class="${(L.pnl || 0) >= 0 ? "up" : "down"}">${L.pnl == null ? "–" : signedMoney(L.pnl)} · ${pct(L.chg, 1)}</span></span>${p.tx_sig ? `<a class="jsig" href="https://solscan.io/tx/${encodeURIComponent(p.tx_sig)}" target="_blank" rel="noopener noreferrer">tx ↗</a>` : ""}</div>`; }).join("");
+      return `<div class="jrow jpos" data-act="coin" data-mint="${esc(p.mint)}"><span class="jk">${sym(p.symbol, p.mint)}</span><span class="trunc">${money(L.value)} · <span class="${(L.pnl || 0) >= 0 ? "up" : "down"}">${L.pnl == null ? "–" : signedMoney(L.pnl)} · ${pct(L.chg, 1)}</span></span>${sellBtn(p)}${p.tx_sig ? `<a class="jsig" href="https://solscan.io/tx/${encodeURIComponent(p.tx_sig)}" target="_blank" rel="noopener noreferrer">tx ↗</a>` : ""}</div>`; }).join("");
     // live equity: USDC + SOL gas value + open positions at the live price (falls back to the desk's last reading)
     const eq = j.usdc != null ? j.usdc + (j.sol_usd || 0) + (ps.length ? pv : 0) : j.total;
     const fv = f ? (f.kind === "bought" ? "Bought" : f.kind === "stopped" ? "Stopped out" : "Sold") : "";
-    const fillLine = f ? `<span class="trunc">${fv} ${sym(f.symbol, f.mint)}${f.value != null ? " · " + money(Math.abs(f.value)) : ""} · ${ago(f.ts)}</span>${f.tx_sig ? `<a class="jsig" href="https://solscan.io/tx/${encodeURIComponent(f.tx_sig)}" target="_blank" rel="noopener noreferrer">tx ↗</a>` : ""}`
+    const fillLine = f ? `<span class="trunc">${fv} ${sym(f.symbol, f.mint)}${manualBadge(f)}${f.value != null ? " · " + money(Math.abs(f.value)) : ""} · ${ago(f.ts)}</span>${f.tx_sig ? `<a class="jsig" href="https://solscan.io/tx/${encodeURIComponent(f.tx_sig)}" target="_blank" rel="noopener noreferrer">tx ↗</a>` : ""}`
       : `<span class="mut">No Jupiter fills yet</span>`;
     const links = (j.portfolio_url ? `<a class="jlink" href="${esc(j.portfolio_url)}" target="_blank" rel="noopener noreferrer">View on Jupiter Portfolio ↗</a>` : "")
       + (j.solscan_url ? `<a class="jlink alt" href="${esc(j.solscan_url)}" target="_blank" rel="noopener noreferrer">Solscan ↗</a>` : "");
@@ -670,7 +687,7 @@
     const rv = k === "rejected" ? `<span class="mut">Skipped</span>` : esc(r.value || "");
     const act = k === "rejected" ? "audit" : "coin";
     return `<div class="row" data-act="${act}" data-mint="${esc(r.mint)}"><div class="ic" style="color:${col}">${esc((r.title || "?").split(" ").pop().slice(0, 1))}</div>
-      <div class="tx"><div class="t1">${esc(r.title)}${venueBadge(r)}</div><div class="t2">${esc(r.subtitle || "")} · ${hm(r.ts)}</div></div>
+      <div class="tx"><div class="t1">${esc(r.title)}${manualBadge(r)}${venueBadge(r)}</div><div class="t2">${esc(r.subtitle || "")} · ${hm(r.ts)}</div></div>
       <div class="rv">${rv}<small>${fomoA(r.link, undefined, r.mint)}</small></div></div>`;
   }
   function posRow(p) {
@@ -762,6 +779,7 @@
   }
   // Trades tab (MEM-24): closed trades only, from replay/index (pnl_usd = the corrected realized P&L). All: |P&L| desc; Wins: best first; Losses: worst first.
   const trF = () => { const f = localStorage.getItem("desk.trf"); return f === "wins" || f === "losses" ? f : "all"; };
+  const trEx = () => localStorage.getItem("desk.trx") === "1";
   const trSigned = (v) => (v >= 0 ? "+" : "-") + "$" + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const trWhen = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
   const trDur = (s) => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? h + "h " + m + "m" : m ? m + "m " + (s % 60) + "s" : s + "s"; };
@@ -770,18 +788,27 @@
     if (localStorage.getItem("desk.actlog") === "1") return `<button class="back" data-act="actlog">${ICON.back}Trades</button>` + viewActivity();
     const ix = S.files["replay/index"];
     if (ix === undefined) return `<h1 class="title">Trades</h1>${sk(60)}${sk(60)}${sk(60)}`;
-    const all = ((ix && ix.trades) || []).filter((t) => t.t_close && t.pnl_usd != null && isFinite(t.pnl_usd));
+    const raw = ((ix && ix.trades) || []).filter((t) => t.t_close && t.pnl_usd != null && isFinite(t.pnl_usd));
+    const hideMan = trEx(), all = hideMan ? raw.filter((t) => !isManual(t)) : raw;
     const f = trF(), wins = all.filter((t) => t.pnl_usd > 0), loss = all.filter((t) => t.pnl_usd < 0);
     const list = (f === "wins" ? wins : f === "losses" ? loss : all).slice().sort((a, b) => (b.t_close || b.t_open || 0) - (a.t_close || a.t_open || 0));   // newest first
     const net = all.reduce((x, t) => x + t.pnl_usd, 0), wr = all.length ? Math.round(100 * wins.length / all.length) : 0;
     const chip = (k, l, n) => `<button class="trchip${f === k ? " on" : ""}" data-act="trf" data-f="${k}">${l} <i>${n}</i></button>`;
     const row = (t) => { const up = t.pnl_usd >= 0, sy = t.symbol || String(t.mint || "").slice(0, 4);
       return `<div class="row trrow" data-act="coin" data-mint="${esc(t.mint)}"><div class="ic" style="color:${up ? "#ff9752" : "#ff5c7a"}">${esc(sy.slice(0, 1))}</div>
-        <div class="tx"><div class="t1">${esc(sy)}${t.starship ? ` <span class="tag ss">${STAR}</span>` : ""}${reTag(t)}${srcTag(t.src)}${venueBadge(t)}</div><div class="t2">${trWhen.format(new Date(t.t_close * 1000))} · held ${trDur(t.t_close - t.t_open)} · ${money(t.size, 0)} in</div><div class="t2 trwhy">${esc(t.reason || "closed")}</div></div>
+        <div class="tx"><div class="t1">${esc(sy)}${t.starship ? ` <span class="tag ss">${STAR}</span>` : ""}${reTag(t)}${manualBadge(t)}${srcTag(t.src)}${venueBadge(t)}</div><div class="t2">${trWhen.format(new Date(t.t_close * 1000))} · held ${trDur(t.t_close - t.t_open)} · ${money(t.size, 0)} in</div><div class="t2 trwhy">${esc(t.reason || "closed")}</div></div>
         <div class="rv"><b class="${up ? "up" : "down"}">${trSigned(t.pnl_usd)}</b><small class="${up ? "up" : "down"}">${t.pnl_pct != null ? (t.pnl_pct >= 0 ? "+" : "") + Math.round(t.pnl_pct) + "%" : ""}</small></div></div>`; };
     const body = list.length ? `<div class="list">${list.map(row).join("")}</div>` : `<div class="empty"><b>${all.length ? "None here yet" : "No closed trades yet"}</b>${all.length ? (f === "wins" ? "No winning trades in the last 7 days." : "No losing trades in the last 7 days.") : "Trades appear here when a position is closed with a realized win or loss."}</div>`;
-    return `<h1 class="title">Trades</h1><div class="trsum"><span>${all.length} closed · ${wr}% won</span><b class="${net >= 0 ? "up" : "down"}">${all.length ? trSigned(net) : "–"}</b></div>
-      <div class="trchips">${chip("all", "All", all.length)}${chip("wins", "Wins", wins.length)}${chip("losses", "Losses", loss.length)}</div>${body}
+    const open = ((S.state && S.state.positions) || []);
+    const openBlock = open.length ? `<div class="tropen"><div class="grp">Open positions <span class="ter">· ${open.length}</span></div><div class="list">${open.map((p) => {
+      const L = posLive(p);
+      return `<div class="row" data-act="coin" data-mint="${esc(p.mint)}"><div class="ic">${sym(p.symbol, p.mint).slice(0, 1)}</div>
+        <div class="tx"><div class="t1">${sym(p.symbol, p.mint)}${manualBadge(p)}${venueBadge(p)}</div><div class="t2">${money(p.size_usd)} in · now ${money(L.value)}</div></div>
+        <div class="rv"><small class="${(L.chg || 0) >= 0 ? "up" : "down"}">${pct(L.chg, 1)}</small>${sellBtn(p)}</div></div>`;
+    }).join("")}</div></div>` : "";
+    const nMan = raw.filter(isManual).length;
+    return `<h1 class="title">Trades</h1>${openBlock}<div class="trsum"><span>${all.length} closed · ${wr}% won${hideMan && nMan ? " · manual hidden" : ""}</span><b class="${net >= 0 ? "up" : "down"}">${all.length ? trSigned(net) : "–"}</b></div>
+      <div class="trchips">${chip("all", "All", all.length)}${chip("wins", "Wins", wins.length)}${chip("losses", "Losses", loss.length)}${nMan ? `<button class="trchip trx${hideMan ? " on" : ""}" data-act="trx">Hide manual <i>${nMan}</i></button>` : ""}</div>${body}
       <button class="loadmore trlog" data-act="actlog">Full activity log</button>`;
   }
   // ---- Total balance card (MEM-26): the finished trades behind the balance, each one taps straight into its Replay
@@ -801,7 +828,7 @@
     const net = all.reduce((x, t) => x + t.pnl_usd, 0);
     const row = (t) => { const up = t.pnl_usd >= 0, sy = t.symbol || String(t.mint || "").slice(0, 4);
       return `<button class="hbtr" data-act="rpid" data-id="${t.id}" aria-label="Replay ${esc(sy)}"><span class="ic" style="color:${up ? "#ff9752" : "#ff5c7a"}">${esc(sy.slice(0, 1))}</span>
-        <span class="tx"><span class="t1">${esc(sy)}${t.starship ? ` <span class="tag ss">${STAR}</span>` : ""}${reTag(t)}${srcTag(t.src)}${venueBadge(t)}</span><span class="t2">${trWhen.format(new Date(t.t_close * 1000))} · held ${trDur(t.t_close - t.t_open)}</span></span>
+        <span class="tx"><span class="t1">${esc(sy)}${t.starship ? ` <span class="tag ss">${STAR}</span>` : ""}${reTag(t)}${manualBadge(t)}${srcTag(t.src)}${venueBadge(t)}</span><span class="t2">${trWhen.format(new Date(t.t_close * 1000))} · held ${trDur(t.t_close - t.t_open)}</span></span>
         <span class="rv"><b class="${up ? "up" : "down"}">${trSigned(t.pnl_usd)}</b><small class="go">Replay ›</small></span></button>`; };
     return `<div class="hbt">${head(all.length, net)}<div class="hbtl">${all.slice(0, 5).map(row).join("")}</div>
       <div class="hbtf"><button data-act="replay">See the whole night</button><button data-act="tab" data-tab="activity">${all.length > 5 ? `All ${all.length} trades ›` : "Trades tab ›"}</button></div></div>`;
@@ -839,7 +866,7 @@
       <div class="stats"><div><span>Market cap</span><b>${compact(c.market_cap_usd)}</b></div><div><span>Liquidity</span><b>${compact(c.liquidity_usd)}</b></div><div><span>Holders</span><b>${c.holders != null ? c.holders.toLocaleString() : "–"}</b></div></div>
       ${p ? `<div class="card poscard"><div class="tx" style="flex:1"><div class="t1">Your position · ${money(p.size_usd)} in · Executor</div><div class="t2 mut" style="font-size:13px;margin-top:3px"><span id="cpval">now ${money(CL.live && p.tokens != null ? p.tokens * CL.price : p.value_usd)}</span> · stop ${priceFmt(c.exit_line)}</div></div></div>` : `<div class="card poscard"><span class="mut">No open position</span></div>`}
       <div class="btns">${coinHref(c.link, mint) ? `<a class="btn" href="${esc(coinHref(c.link, mint))}" target="_blank" rel="noopener noreferrer">Open on ${venueName()}</a>` : ""}
-        ${p && (p.venue !== "jupiter_ultra" || !!p.managed) && !S.viewer ? `<button class="btn red" data-act="sell" data-mint="${esc(mint)}" data-sym="${esc(c.symbol || "")}">Sell…</button>`
+        ${p ? (canSellPos(Object.assign({ symbol: c.symbol }, p)) ? `<button class="btn red" data-act="sell" data-mint="${esc(mint)}" data-sym="${esc(c.symbol || "")}">Sell…</button>` : "")
             : canCtl() && String(c.chain || "solana").toLowerCase() === "solana" ? `<button class="btn primary" data-act="buy" data-mint="${esc(mint)}" data-sym="${esc(c.symbol || "")}">Buy…</button>` : ""}</div>
       <div class="btns" style="margin-top:8px"><button class="btn" data-act="audit" data-mint="${esc(mint)}">Audit</button>${hasReplay(mint) ? `<button class="btn" data-act="rptrade" data-mint="${esc(mint)}">Replay trade</button>` : ""}${canCtl() ? `<button class="btn" data-act="why" data-mint="${esc(mint)}">Why? (Analyst)</button>` : ""}</div>
       <div id="whybox"></div>`;
@@ -1021,6 +1048,7 @@
     else if (act === "coin" && t.dataset.mint) push({ kind: "coin", mint: t.dataset.mint });
     else if (act === "skips") push({ kind: "skips" });
     else if (act === "trf") { localStorage.setItem("desk.trf", t.dataset.f); render(); }
+    else if (act === "trx") { localStorage.setItem("desk.trx", localStorage.getItem("desk.trx") === "1" ? "0" : "1"); render(); }
     else if (act === "actlog") { localStorage.setItem("desk.actlog", localStorage.getItem("desk.actlog") === "1" ? "0" : "1"); render(); scrollTo(0, 0); }
     else if (act === "actf") { localStorage.setItem("desk.actf", t.dataset.f); render(); }
     else if (act === "skopen") { localStorage.setItem("desk.skopen", localStorage.getItem("desk.skopen") === "1" ? "0" : "1"); render(); }
