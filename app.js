@@ -1054,7 +1054,8 @@
     if (land.dry_run) bits.push("dry-run");
     if (land.sim_n) bits.push("sim " + (land.sim_pass_rate != null ? Math.round(land.sim_pass_rate * 100) + "%" : "n/a") + " of " + land.sim_n);
     if (land.would_land != null) bits.push("would-land " + land.would_land);
-    if (land.wallet_pubkey_set) bits.push("wallet set");
+    if (land.wallet_short) bits.push("wallet " + land.wallet_short);
+    else if (land.wallet_pubkey_set) bits.push("wallet set");
     else bits.push("no arb wallet");
     return bits.join(" · ");
   }
