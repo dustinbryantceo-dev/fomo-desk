@@ -1056,6 +1056,10 @@
     if (ch.candidates_per_hour != null && !isNaN(Number(ch.candidates_per_hour))) bits.push(Number(ch.candidates_per_hour).toFixed(Number(ch.candidates_per_hour) < 10 ? 1 : 0) + " cand/hr");
     if (ch.confirmed_per_hour != null && !isNaN(Number(ch.confirmed_per_hour))) bits.push(Number(ch.confirmed_per_hour).toFixed(Number(ch.confirmed_per_hour) < 10 ? 1 : 0) + " confirmed/hr");
     if (ch.pools != null) bits.push(ch.pools + " pools");
+    const venues = ch.venues || {};
+    const on = Object.keys(venues).filter(k => venues[k] && venues[k].enabled);
+    if (on.length) bits.push("venues " + on.map(k => k.replace("orca_","").replace("raydium_","").replace("meteora_","")).join(","));
+    else if (venues && Object.keys(venues).length) bits.push("venues pending");
     const q = (a && a.quote) || {};
     if (q.meme_share != null && !isNaN(Number(q.meme_share))) bits.push(Math.round(Number(q.meme_share) * 100) + "% meme quotes");
     if (q.meme_fills != null) bits.push(q.meme_fills + " meme fills");
