@@ -1035,9 +1035,10 @@
     if (!a || a.available === false) {
       return `<h1 class="title">Arb</h1><div class="empty glass"><b>Waiting for paper-arb status</b>The module is separate from the desk. Status shows up here once a tick is published (or when this phone is linked to the desk).</div>`;
     }
-    const pnl = a.pnl || {}, cap = a.loss_cap || {}, res = a.resources || {}, trades = a.trades || [], pairs = a.pairs || [];
+    const pnl = a.pnl || {}, cap = a.loss_cap || {}, res = a.resources || {};
+    const trades = Array.isArray(a.trades) ? a.trades : [], pairs = Array.isArray(a.pairs) ? a.pairs : [], buckets = Array.isArray(a.buckets) ? a.buckets : [], pairStats = Array.isArray(a.pair_stats) ? a.pair_stats : [];
     const used = cap.used_usd, lim = cap.cap_usd, pctCap = lim ? Math.min(100, Math.round((Math.max(0, used) / lim) * 100)) : 0;
-    const best = pairs[0], worst = pairs.length ? pairs.slice().sort((x, y) => (x.worst_net_bps ?? 0) - (y.worst_net_bps ?? 0))[0] : null;
+    const best = pairs[0] || null, worst = pairs.length ? pairs.filter(Boolean).slice().sort((x, y) => (x.worst_net_bps ?? 0) - (y.worst_net_bps ?? 0))[0] : null;
     const todayN = pnl.today_n, totalN = pnl.total_n;
     const killBtn = canCtl() ? (S.arbArm
       ? `<button class="btn ${a.kill_switch ? "primary" : "red"}" data-act="arbkill" data-on="${a.kill_switch ? "0" : "1"}" style="width:100%;margin-top:12px">${a.kill_switch ? "Confirm: resume paper arb" : "Confirm: pause paper arb"}</button>`
