@@ -676,3 +676,12 @@ body.rp-open{overflow:hidden}
 
 .tabbar button .tab-heart{width:25px;height:25px;object-fit:cover;border-radius:6px;opacity:.62;filter:saturate(.25) brightness(1.05)}
 .tabbar button.on .tab-heart{opacity:1;filter:saturate(.4) brightness(1.15) drop-shadow(0 0 6px rgba(198,208,220,.9))}
+
+/* paper arb tab (read-only status) */
+.arbview .hstats{margin-top:10px}
+.arbview .arbcap{height:6px;border-radius:3px;background:var(--c3,#333);margin-top:8px;overflow:hidden}
+.arbview .arbcap>b{display:block;height:6px;border-radius:3px;background:var(--accent,#c5cdd6)}
+.arbview .arbcap.hot>b{background:#ff4d6d}
+.arbview .pill.warn{color:#ffb020}
+.arbview .pill.bad{color:#ff4d6d}
+.tabbar button{min-width:0;padding:0 2px}

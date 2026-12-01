@@ -52,7 +52,7 @@
       try { fxDiff(ix.state, S.files["activity/0"]); } catch {}
       if (ix.files.screen && ix.files.screen !== S.screenVer) loadScreen(ix.files.screen);
     } catch (e) { S.err = e.status === 404 || /no index/.test(e.message) ? "nodata" : "offline"; }
-    if ((S.tab === "account" || S.tab === "home") && !S.stack.length && ctlAuth()) await ctlPoll();
+    if ((S.tab === "account" || S.tab === "home" || S.tab === "arb") && !S.stack.length && ctlAuth()) await ctlPoll();
     S.firstTry = false; S.retryAt = Date.now() + POLL_S * 1000;
     render(true);
   }
@@ -254,7 +254,7 @@
   }
 
   // ---------- router ----------
-  function go(tab) { if (tab === "account" && tab !== S.tab) ctlPoll().then(() => { if (S.tab === "account") render(true); });
+  function go(tab) { if ((tab === "account" || tab === "arb") && tab !== S.tab) ctlPoll().then(() => { if (S.tab === tab) render(true); });
     const moved = tab !== S.tab || S.stack.length; S.tab = tab; S.stack = []; document.querySelectorAll("#tabbar button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab)); render(); scrollTo(0, 0); if (moved) slideIn(); }
   function slideIn() { const v = $("#view"); if (!v || reduce()) return; v.classList.remove("vin"); void v.offsetWidth; v.classList.add("vin"); clearTimeout(slideIn.t); slideIn.t = setTimeout(() => v.classList.remove("vin"), 320); }
   function push(view) { S.stack.push(view); history.pushState({ d: S.stack.length }, ""); render(); scrollTo(0, 0); slideIn(); }
@@ -540,6 +540,7 @@
           ${balTrades(chart)}
         </section>
         <section class="a-bots">${botStrip()}</section>
+        ${arbHomeCard()}
         <section class="a-pos">
           ${canCtl() ? ssHomeCard() : ""}
           <h2 class="sec">Open positions <span class="count">· ${pos.length}</span></h2>
@@ -998,6 +999,87 @@
     if (r.status !== 200) return vm(r.status === 401 ? "This viewer link was turned off." : (r.j.message || "The desk said no."));
     localStorage.setItem("desk.vsub", j.endpoint); S.vw.sub = true; haptic("success"); render(true); vm("Trade alerts are on: buys, sells, take profits, stops.");
   }
+
+  // ---------- Paper arb (standalone /home/bot/arb): read-only snapshot from the published bundle or /api/status ----------
+  function arbData() {
+    const live = S.ctl && S.ctl.st === "ok" && S.ctl.s && S.ctl.s.arb;
+    if (live && typeof live === "object" && live.available !== false) return live;
+    const f = S.files["arb"];
+    if (f && typeof f === "object" && f.available !== false) return f;
+    return live || f || null;
+  }
+  function arbEdge(v, d) { if (v == null || isNaN(v)) return "–"; const n = Number(v); const abs = Math.abs(n); const s = (n >= 0 ? "+" : "-") + "$" + abs.toLocaleString("en-US", { minimumFractionDigits: d || 4, maximumFractionDigits: d || 4 }); return s; }
+  function arbBps(v) { if (v == null || isNaN(v)) return "–"; const n = Number(v); return (n >= 0 ? "+" : "") + n.toFixed(1) + " bps"; }
+  function arbDur(s) { if (s == null || isNaN(s)) return "–"; s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? h + "h " + m + "m" : m ? m + "m" : s + "s"; }
+  function arbState(a) {
+    if (!a || a.available === false) return { lab: "Waiting", cls: "mut", sub: "No snapshot yet" };
+    if (a.kill_switch) return { lab: "Killed", cls: "bad", sub: a.kill_reason || "kill switch" };
+    if (a.stop_reason === "daily_loss_cap") return { lab: "Loss cap", cls: "bad", sub: "Daily paper loss cap hit" };
+    if (a.paused) return { lab: "Paused", cls: "warn", sub: a.kill_reason || "paused" };
+    if (a.running) return { lab: "Running", cls: "ok", sub: a.paper_only === false ? "paper_only off" : "paper only" };
+    return { lab: "Down", cls: "bad", sub: "No recent tick" };
+  }
+  function arbHomeCard() {
+    const a = arbData(), st = arbState(a), pnl = (a && a.pnl) || {};
+    const line = !a || a.available === false
+      ? "Paper-only module · waiting for the first status tick"
+      : `${st.lab} · today ${arbEdge(pnl.today_usd, 4)} · ${pnl.total_n ?? 0} paper trade${pnl.total_n === 1 ? "" : "s"} · last tick ${hm(a.last_tick_ts)}`;
+    return `<section class="a-arb"><div class="card glass" data-act="tab" data-tab="arb" style="margin:0 0 16px"><div class="row" style="min-height:48px"><div class="tx"><div class="t1">Paper arb <span class="pill ${st.cls}">${esc(st.lab)}</span></div><div class="t2">${esc(line)}</div></div><span class="ter">›</span></div></div></section>`;
+  }
+  function arbAccountLine() {
+    const a = arbData(), st = arbState(a), pnl = (a && a.pnl) || {};
+    return a && a.available !== false ? `${st.lab} · today ${arbEdge(pnl.today_usd, 4)}` : "Paper-only module · status";
+  }
+  function viewArb() {
+    const a = arbData(), st = arbState(a);
+    if (!a || a.available === false) {
+      return `<h1 class="title">Arb</h1><div class="empty glass"><b>Waiting for paper-arb status</b>The module is separate from the desk. Status shows up here once a tick is published (or when this phone is linked to the desk).</div>`;
+    }
+    const pnl = a.pnl || {}, cap = a.loss_cap || {}, res = a.resources || {}, trades = a.trades || [], pairs = a.pairs || [];
+    const used = cap.used_usd, lim = cap.cap_usd, pctCap = lim ? Math.min(100, Math.round((Math.max(0, used) / lim) * 100)) : 0;
+    const best = pairs[0], worst = pairs.length ? pairs.slice().sort((x, y) => (x.worst_net_bps ?? 0) - (y.worst_net_bps ?? 0))[0] : null;
+    const todayN = pnl.today_n, totalN = pnl.total_n;
+    const killBtn = canCtl() ? (S.arbArm
+      ? `<button class="btn ${a.kill_switch ? "primary" : "red"}" data-act="arbkill" data-on="${a.kill_switch ? "0" : "1"}" style="width:100%;margin-top:12px">${a.kill_switch ? "Confirm: resume paper arb" : "Confirm: pause paper arb"}</button>`
+      : `<button class="btn" data-act="arbkill" data-on="${a.kill_switch ? "0" : "1"}" style="width:100%;margin-top:12px">${a.kill_switch ? "Resume paper arb" : "Pause paper arb"}</button>`) : "";
+    return `<h1 class="title">Arb</h1>
+      <div class="arbview">
+        <section class="hero glass">
+          <div class="hlab">Paper arb <span class="pill ${st.cls}">${esc(st.lab)}</span>${a.paper_only !== false ? ' <span class="pill">paper only</span>' : ""}</div>
+          <div class="hrow" style="margin-top:8px"><span class="mut">${esc(st.sub)}${a.kill_switch ? " · kill switch on" : ""}${a.enabled === false ? " · disabled in config" : ""}</span></div>
+          <div class="hstats h4">
+            <div><span>Today</span><b class="${(pnl.today_usd || 0) >= 0 ? "up" : "down"}">${arbEdge(pnl.today_usd, 4)}</b></div>
+            <div><span>Total</span><b class="${(pnl.total_usd || 0) >= 0 ? "up" : "down"}">${arbEdge(pnl.total_usd, 4)}</b></div>
+            <div><span>Trades today</span><b>${todayN == null ? "–" : todayN}</b></div>
+            <div><span>Trades total</span><b>${totalN == null ? "–" : totalN}</b></div>
+          </div>
+          <div class="t2" style="padding:12px 0 0">Uptime ${arbDur(a.uptime_s)} · last tick ${hm(a.last_tick_ts)}${a.poll_s ? ` · poll ${a.poll_s}s` : ""}</div>
+          <div class="t2">Loss cap ${money(cap.used_usd, 4)} / ${money(cap.cap_usd)}${cap.stopped ? " · stopped" : cap.remaining_usd != null ? ` · ${money(cap.remaining_usd, 4)} left` : ""}</div>
+          <div class="arbcap${pctCap >= 80 ? " hot" : ""}"><b style="width:${pctCap}%"></b></div>
+          <div class="t2" style="padding-top:8px">CPU ${res.cpu_pct == null ? "–" : res.cpu_pct + "%"} · RAM ${res.rss_mb == null ? "–" : res.rss_mb + " MB"}${res.nice != null ? " · nice " + res.nice : ""}</div>
+        </section>
+        <h2 class="sec">Pairs <span class="count">· net bps after costs</span></h2>
+        ${pairs.length ? `<div class="tlist glass">${pairs.slice(0, 12).map((r) => `<div class="row" style="min-height:44px"><div class="tx"><div class="t1">${esc(r.pair || "?")} <span class="mut" style="font-size:13px">${esc(r.kind || "")}</span></div><div class="t2">best ${arbBps(r.best_net_bps)} · worst ${arbBps(r.worst_net_bps)} · last ${arbBps(r.last_net_bps)} · ${r.n ?? 0} scans</div></div></div>`).join("")}</div>` : '<div class="empty glass">No pair scans yet</div>'}
+        ${best || worst ? `<div class="t2" style="padding:8px 0 0">Best seen: ${best ? esc(best.pair) + " " + arbBps(best.best_net_bps) : "–"} · Worst seen: ${worst ? esc(worst.pair) + " " + arbBps(worst.worst_net_bps) : "–"}</div>` : ""}
+        <h2 class="sec">Paper trades <span class="count">· last ${Math.min(20, trades.length)}</span></h2>
+        ${trades.length ? `<div class="tlist glass">${trades.map((r) => `<div class="row" style="min-height:48px"><div class="tx"><div class="t1">${esc(r.pair || "?")} <span class="mut" style="font-size:13px">${esc(r.kind || "")}</span></div><div class="t2">${money(r.size_usd)} · ${hm(r.ts)}${r.buy_venue && r.sell_venue ? " · " + esc(r.buy_venue) + "→" + esc(r.sell_venue) : ""}</div></div><div class="rv"><span class="${(r.net_usd || 0) >= 0 ? "up" : "down"}">${arbEdge(r.net_usd, 4)}</span><small class="${(r.net_bps || 0) >= 0 ? "up" : "down"}">${arbBps(r.net_bps)}</small></div></div>`).join("")}</div>` : '<div class="empty glass"><b>No paper trades yet</b>A trade is logged only when the after-cost edge clears the minimum. Scans still appear under Pairs.</div>'}
+        ${killBtn}
+        <div class="ter" style="font-size:12px;text-align:center;margin:16px 0 8px">Read-only paper status. This is not the meme desk and cannot place live arb.</div>
+      </div>`;
+  }
+  async function arbKillToggle(on) {
+    if (!canCtl() || S.viewer) return;
+    if (!S.arbArm) { S.arbArm = true; render(true); return; }
+    S.arbArm = false;
+    const r = await api("/api/arb_kill", { on: !!on }, 15000);
+    if (r.status === 200 && r.j && r.j.ok) {
+      S.ctl.s = S.ctl.s || {};
+      if (r.j.arb) S.ctl.s.arb = r.j.arb;
+      toast(on ? "Paper arb paused" : "Paper arb resumed");
+    } else toast(apiErr(r));
+    render(true);
+  }
+
   function viewAccount() {
     if (S.viewer) return viewViewerAccount();
     const ac = S.files.account, se = S.files.settings, st = S.state;
@@ -1025,6 +1107,7 @@
         <button class="row ssrow" data-act="starship" style="width:100%;text-align:left"><span class="ssico">${STAR}</span><div class="tx"><div class="t1">Starship Mode</div><div class="t2">${ssAccountLine()}</div></div><span class="ter">›</span></button>
         <button class="row" data-act="window" style="width:100%;text-align:left"><div class="tx"><div class="t1">Trading window &amp; buy timer</div><div class="t2">${winAccountLine()}</div></div><span class="ter">›</span></button>
         <button class="row" data-act="bots" style="width:100%;text-align:left"><div class="tx"><div class="t1">Pause / resume bots</div><div class="t2">${pausedNow().size ? "Paused: " + esc([...pausedNow()].join(", ")) : "All running"}</div></div><span class="ter">›</span></button>
+        <button class="row" data-act="tab" data-tab="arb" style="width:100%;text-align:left"><div class="tx"><div class="t1">Paper arb</div><div class="t2">${arbAccountLine()}</div></div><span class="ter">›</span></button>
         <button class="row" data-act="social" style="width:100%;text-align:left"><div class="tx"><div class="t1">Social</div><div class="t2">Invite a friend · withdraw</div></div><span class="ter">›</span></button>
         <button class="row" data-act="report" style="width:100%;text-align:left"><div class="tx"><div class="t1">Morning report</div><div class="t2">Last night's Page</div></div><span class="ter">›</span></button>
       </div>` : ""}
@@ -1069,6 +1152,7 @@
     else if (S.tab === "home") { ensure("x_trends"); ensure("skips"); html = viewHome(); }
     else if (S.tab === "bots") { BOT_ORDER.forEach((n) => ensure("bots/" + n)); ensure("skips"); html = viewBots(); }
     else if (S.tab === "activity") { ensure("skips"); ensure("replay/index"); html = S.files["replay/index"] === null ? viewActivity() : viewTrades(); }
+    else if (S.tab === "arb") { ensure("arb"); html = viewArb(); }
     else if (S.tab === "account") { ensure("account"); ensure("settings"); html = viewAccount(); }
     const oldBal = $("#bal");     // keep the odometer node across renders so changed digits roll
     view.innerHTML = html;
@@ -1097,7 +1181,7 @@
     paintScreen(); liveLabel(); fxPlay(); tgBack();
   }
 
-  const VIEWER_BLOCK = new Set(["pushon", "pushoff", "pushtest", "evsw", "quietsw", "maintloud", "quietsave", "tgsw", "notif", "mode", "bots", "window", "starship", "settingsv", "setkey", "social",
+  const VIEWER_BLOCK = new Set(["pushon", "pushoff", "pushtest", "evsw", "quietsw", "maintloud", "quietsave", "tgsw", "notif", "mode", "bots", "window", "starship", "settingsv", "setkey", "social", "arbkill",
     "buy", "sell", "why", "report", "hotwallet", "hwcopy", "hwrefresh", "hwwithdraw", "hwexport", "sstoggle", "ssfor", "sscap", "wtimer", "wtoggle", "wsave", "wcancel", "wstopat", "invite", "pausebot", "confirm"]);
   // ---------- actions ----------
   document.addEventListener("click", async (e) => {
@@ -1167,6 +1251,7 @@
     else if (act === "rptrade") Replay.open({ mint: t.dataset.mint });
     else if (act === "rpid") Replay.open({ id: Number(t.dataset.id) });
     else if (act === "guide") openGuide();
+    else if (act === "arbkill") arbKillToggle(t.dataset.on === "1");
   });
   function toast(msg) { const el = $("#toast"); el.textContent = msg; el.classList.remove("out"); el.hidden = false; el.onclick = () => { el.hidden = true; }; clearTimeout(toast.t); clearTimeout(toast.u); const ms = Math.max(2200, Math.min(6000, 1400 + String(msg).length * 55)); toast.t = setTimeout(() => { el.classList.add("out"); toast.u = setTimeout(() => { el.hidden = true; el.classList.remove("out"); }, 400); }, ms); }
   async function invite() {
@@ -1993,7 +2078,7 @@
     return sh;
   }
   // a tapped notification opens the right tab: ?tab= on a cold start, a message from the service worker when the app is open
-  const TABS = ["home", "bots", "activity", "account"];
+  const TABS = ["home", "bots", "activity", "arb", "account"];
   function tabFromUrl() {
     const q = new URLSearchParams(location.search), t = q.get("tab"); if (!t) return;
     if (q.get("a2hs")) { S.wantA2hs = true; q.delete("a2hs"); }
