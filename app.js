@@ -1046,6 +1046,18 @@
     const z = Math.max(0, -Math.floor(Math.log10(n)) - 1);
     return "$" + n.toFixed(Math.min(8, z + 4));
   }
+
+  function arbChainLine(a) {
+    const ch = (a && a.chain) || {};
+    if (!ch || ch.enabled === false) return "";
+    const bits = [];
+    bits.push(ch.rpc_ok ? "chain" : "chain (rpc off)");
+    if (ch.scans_per_sec != null && !isNaN(Number(ch.scans_per_sec))) bits.push(Number(ch.scans_per_sec).toFixed(Number(ch.scans_per_sec) < 10 ? 1 : 0) + " scans/s");
+    if (ch.candidates_per_hour != null && !isNaN(Number(ch.candidates_per_hour))) bits.push(Number(ch.candidates_per_hour).toFixed(Number(ch.candidates_per_hour) < 10 ? 1 : 0) + " cand/hr");
+    if (ch.confirmed_per_hour != null && !isNaN(Number(ch.confirmed_per_hour))) bits.push(Number(ch.confirmed_per_hour).toFixed(Number(ch.confirmed_per_hour) < 10 ? 1 : 0) + " confirmed/hr");
+    if (ch.pools != null) bits.push(ch.pools + " pools");
+    return bits.join(" · ");
+  }
   function viewArb() {
     const a = arbData(), st = arbState(a);
     if (!a || a.available === false) {
@@ -1099,6 +1111,7 @@
           <div class="sub">Paper balance · P&amp;L this run <span id="arbrun" class="${(runPnl || 0) >= 0 ? "up" : "down"}">${arbEdge(runPnl, 4)}</span> · today <span id="arbtoday" class="${(today || 0) >= 0 ? "up" : "down"}">${arbEdge(today, 4)}</span></div>
           <div class="meta mut" id="arbmeta">${started}${started && thru ? " · " : ""}${esc(thru)}${avgD ? " · avg " + avgD : ""}${todayN != null ? " · " + todayN + " today" : ""}</div>
           <div class="meta mut">${arbWalletLine(br)}</div>
+          <div class="meta mut" id="arbchain">${esc(arbChainLine(a))}</div>
         </section>
         <h2 class="sec">Trades <span class="count">· official fills, newest first</span></h2>
         ${body}
@@ -1109,6 +1122,7 @@
   function arbTradeRow(r) {
     if (!r) return "";
     const meme = (r.group === "meme") ? ' <span class="pill">meme</span>' : "";
+    const lane = (r.lane === "chain") ? ' <span class="pill">chain</span>' : "";
     const dur = arbDurMs(r.duration_ms);
     const en = r.entry || {}, ex = r.exit || {};
     const legs = (en.in_usd != null || ex.out_usd != null)
@@ -1116,7 +1130,7 @@
       : "";
     const open = String(S.arbOpenId || "") === String(r.id == null ? "" : r.id);
     const more = `Venues ${esc(en.venue || r.buy_venue || "–")} → ${esc(ex.venue || r.sell_venue || "–")}${dur ? " · quote " + dur : ""}${r.quote_ms != null && r.quote_ms !== r.duration_ms ? " · quote " + arbDurMs(r.quote_ms) : ""}${en.out_amt != null ? " · bought " + Number(en.out_amt).toPrecision(6) : ""}${ex.in_amt != null ? " · sold " + Number(ex.in_amt).toPrecision(6) : ""}${(en.tx_sig || r.tx_sig) ? " · entry tx " + esc(String(en.tx_sig || r.tx_sig).slice(0, 8)) + "…" : ""}${ex.tx_sig ? " · exit tx " + esc(String(ex.tx_sig).slice(0, 8)) + "…" : ""}`;
-    return `<div class="row arb-row${open ? " open" : ""}" style="min-height:56px;flex-wrap:wrap" data-act="arbrow" data-arbid="${esc(r.id == null ? "" : String(r.id))}"><div class="tx"><div class="t1">${esc(r.pair || "?")}${meme}${dur ? ' <span class="mut" style="font-size:13px">· ' + dur + "</span>" : ""}</div><div class="t2">${hms(r.ts)} · ${money(r.size_usd)}${legs ? " · " + legs : ""}</div></div><div class="rv"><span class="${(r.net_usd || 0) >= 0 ? "up" : "down"}">${arbEdge(r.net_usd, 4)}</span></div><div class="arb-x mut t2">${more}</div></div>`;
+    return `<div class="row arb-row${open ? " open" : ""}" style="min-height:56px;flex-wrap:wrap" data-act="arbrow" data-arbid="${esc(r.id == null ? "" : String(r.id))}"><div class="tx"><div class="t1">${esc(r.pair || "?")}${meme}${lane}${dur ? ' <span class="mut" style="font-size:13px">· ' + dur + "</span>" : ""}</div><div class="t2">${hms(r.ts)} · ${money(r.size_usd)}${legs ? " · " + legs : ""}</div></div><div class="rv"><span class="${(r.net_usd || 0) >= 0 ? "up" : "down"}">${arbEdge(r.net_usd, 4)}</span></div><div class="arb-x mut t2">${more}</div></div>`;
   }
   function arbWalletLine(br) {
     try {
@@ -1234,6 +1248,8 @@
       const todayN = pnl.today_n;
       meta.textContent = started + (started && thru ? " · " : "") + thru + (avgD ? " · avg " + avgD : "") + (todayN != null ? " · " + todayN + " today" : "");
     }
+    const ch = document.getElementById("arbchain");
+    if (ch) ch.textContent = arbChainLine(a);
   }
   async function arbTick() {
     if (S.tab !== "arb" || document.hidden) return;
