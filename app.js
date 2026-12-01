@@ -1047,6 +1047,17 @@
     return "$" + n.toFixed(Math.min(8, z + 4));
   }
 
+  function arbLandLine(a) {
+    const land = (a && a.land) || {};
+    const bits = [];
+    bits.push(land.state === "LIVE ON" ? "LIVE ON" : "LIVE OFF");
+    if (land.dry_run) bits.push("dry-run");
+    if (land.sim_n) bits.push("sim " + (land.sim_pass_rate != null ? Math.round(land.sim_pass_rate * 100) + "%" : "n/a") + " of " + land.sim_n);
+    if (land.would_land != null) bits.push("would-land " + land.would_land);
+    if (land.wallet_pubkey_set) bits.push("wallet set");
+    else bits.push("no arb wallet");
+    return bits.join(" · ");
+  }
   function arbChainLine(a) {
     const ch = (a && a.chain) || {};
     if (!ch || ch.enabled === false) return "";
@@ -1120,6 +1131,7 @@
           <div class="meta mut" id="arbmeta">${started}${started && thru ? " · " : ""}${esc(thru)}${avgD ? " · avg " + avgD : ""}${todayN != null ? " · " + todayN + " today" : ""}</div>
           <div class="meta mut">${arbWalletLine(br)}</div>
           <div class="meta mut" id="arbchain">${esc(arbChainLine(a))}</div>
+          <div class="meta mut" id="arbland">${esc(arbLandLine(a))}</div>
         </section>
         <h2 class="sec">Trades <span class="count">· official fills, newest first</span></h2>
         ${body}
@@ -1258,6 +1270,8 @@
     }
     const ch = document.getElementById("arbchain");
     if (ch) ch.textContent = arbChainLine(a);
+    const ld = document.getElementById("arbland");
+    if (ld) ld.textContent = arbLandLine(a);
   }
   async function arbTick() {
     if (S.tab !== "arb" || document.hidden) return;
