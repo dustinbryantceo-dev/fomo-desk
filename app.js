@@ -1056,6 +1056,10 @@
     if (ch.candidates_per_hour != null && !isNaN(Number(ch.candidates_per_hour))) bits.push(Number(ch.candidates_per_hour).toFixed(Number(ch.candidates_per_hour) < 10 ? 1 : 0) + " cand/hr");
     if (ch.confirmed_per_hour != null && !isNaN(Number(ch.confirmed_per_hour))) bits.push(Number(ch.confirmed_per_hour).toFixed(Number(ch.confirmed_per_hour) < 10 ? 1 : 0) + " confirmed/hr");
     if (ch.pools != null) bits.push(ch.pools + " pools");
+    const q = (a && a.quote) || {};
+    if (q.meme_share != null && !isNaN(Number(q.meme_share))) bits.push(Math.round(Number(q.meme_share) * 100) + "% meme quotes");
+    if (q.meme_fills != null) bits.push(q.meme_fills + " meme fills");
+    if (q.meme_pnl_usd != null && !isNaN(Number(q.meme_pnl_usd))) bits.push((Number(q.meme_pnl_usd) >= 0 ? "+" : "") + Number(q.meme_pnl_usd).toFixed(2) + " meme");
     return bits.join(" · ");
   }
   function viewArb() {
