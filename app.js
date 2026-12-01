@@ -255,7 +255,8 @@
 
   // ---------- router ----------
   function go(tab) { if ((tab === "account" || tab === "arb") && tab !== S.tab) ctlPoll().then(() => { if (S.tab === tab) render(true); });
-    const moved = tab !== S.tab || S.stack.length; S.tab = tab; S.stack = []; document.querySelectorAll("#tabbar button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab)); render(); scrollTo(0, 0); if (moved) slideIn(); }
+    const moved = tab !== S.tab || S.stack.length; S.tab = tab; S.stack = []; document.querySelectorAll("#tabbar button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab)); render(); scrollTo(0, 0); if (moved) slideIn();
+    if (tab === "arb") { arbStartTick(); arbKick(); } else arbStopTick(); }
   function slideIn() { const v = $("#view"); if (!v || reduce()) return; v.classList.remove("vin"); void v.offsetWidth; v.classList.add("vin"); clearTimeout(slideIn.t); slideIn.t = setTimeout(() => v.classList.remove("vin"), 320); }
   function push(view) { S.stack.push(view); history.pushState({ d: S.stack.length }, ""); render(); scrollTo(0, 0); slideIn(); }
   addEventListener("popstate", () => { if (document.getElementById("rpv")) return; if (S.stack.length) { S.stack.pop(); render(); } });
@@ -1030,56 +1031,110 @@
     const a = arbData(), st = arbState(a), pnl = (a && a.pnl) || {};
     return a && a.available !== false ? `${st.lab} · today ${arbEdge(pnl.today_usd, 4)}` : "Paper-only module · status";
   }
+  function arbDurMs(ms) {
+    if (ms == null || isNaN(Number(ms))) return "";
+    const n = Number(ms);
+    if (n < 1000) return Math.round(n) + "ms";
+    const s = n / 1000;
+    return (s < 10 ? s.toFixed(1) : s < 60 ? s.toFixed(0) : s.toFixed(0)) + "s";
+  }
+  function arbPx(v) {
+    if (v == null || isNaN(Number(v))) return "–";
+    const n = Number(v);
+    if (n >= 1) return "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+    if (n <= 0) return "$" + n.toFixed(4);
+    const z = Math.max(0, -Math.floor(Math.log10(n)) - 1);
+    return "$" + n.toFixed(Math.min(8, z + 4));
+  }
   function viewArb() {
     const a = arbData(), st = arbState(a);
     if (!a || a.available === false) {
       return `<h1 class="title">Arb</h1><div class="empty glass"><b>Waiting for paper-arb status</b>The module is separate from the desk. Status shows up here once a tick is published (or when this phone is linked to the desk).</div>`;
     }
-    const pnl = a.pnl || {}, cap = a.loss_cap || {}, res = a.resources || {};
-    const trades = Array.isArray(a.trades) ? a.trades : [], pairs = Array.isArray(a.pairs) ? a.pairs : [], buckets = Array.isArray(a.buckets) ? a.buckets : [], pairStats = Array.isArray(a.pair_stats) ? a.pair_stats : [];
-    const used = cap.used_usd, lim = cap.cap_usd, pctCap = lim ? Math.min(100, Math.round((Math.max(0, used) / lim) * 100)) : 0;
-    const best = pairs[0] || null, worst = pairs.length ? pairs.filter(Boolean).slice().sort((x, y) => (x.worst_net_bps ?? 0) - (y.worst_net_bps ?? 0))[0] : null;
-    const todayN = pnl.today_n, totalN = pnl.total_n;
+    const pnl = a.pnl || {}, cap = a.loss_cap || {}, br = a.bankroll || {}, th = a.throughput || {};
+    const snapTrades = Array.isArray(a.trades) ? a.trades : [];
+    const list = (Array.isArray(S.arbList) && S.arbList.length) ? S.arbList : snapTrades;
+    const paper = (br && br.paper_usd != null) ? br.paper_usd : null;
+    const start = (br && br.start_usd != null) ? br.start_usd : null;
+    const runPnl = (br && br.run_pnl_usd != null) ? br.run_pnl_usd : pnl.total_usd;
+    const today = pnl.today_usd;
+    const big = paper != null ? paper : runPnl;
+    const totalN = pnl.total_n, todayN = pnl.today_n;
+    const avgD = arbDurMs(th.avg_duration_ms);
+    const perH = th.per_hour;
+    const tmin = th.target_min_per_hour, tmax = th.target_max_per_hour;
+    const thru = (perH == null || isNaN(Number(perH)))
+      ? ""
+      : `${Number(perH).toFixed(Number(perH) < 10 ? 1 : 0)}/hr vs ${tmin != null ? tmin : 300}–${tmax != null ? tmax : 2300} target`;
     const killBtn = canCtl() ? (S.arbArm
-      ? `<button class="btn ${a.kill_switch ? "primary" : "red"}" data-act="arbkill" data-on="${a.kill_switch ? "0" : "1"}" style="width:100%;margin-top:12px">${a.kill_switch ? "Confirm: resume paper arb" : "Confirm: pause paper arb"}</button>`
-      : `<button class="btn" data-act="arbkill" data-on="${a.kill_switch ? "0" : "1"}" style="width:100%;margin-top:12px">${a.kill_switch ? "Resume paper arb" : "Pause paper arb"}</button>`) : "";
+      ? `<button class="btn ${a.kill_switch ? "primary" : "red"}" data-act="arbkill" data-on="${a.kill_switch ? "0" : "1"}" style="width:auto;margin-top:10px;padding:8px 14px;font-size:13px">${a.kill_switch ? "Confirm: resume" : "Confirm: pause"}</button>`
+      : `<button class="btn" data-act="arbkill" data-on="${a.kill_switch ? "0" : "1"}" style="width:auto;margin-top:10px;padding:8px 14px;font-size:13px">${a.kill_switch ? "Resume" : "Pause"}</button>`) : "";
+    const more = (S.arbMore || (list.length >= 20 && snapTrades.length >= 20))
+      ? `<button class="btn" data-act="arbmore" style="width:100%;margin-top:8px" ${S.arbLoading ? "disabled" : ""}>${S.arbLoading ? "Loading…" : "Load more"}</button>`
+      : (list.length ? "" : "");
+    const rows = list.filter((r) => r && r.status !== "near_miss" && r.status !== "gross_only" && r.status !== "sim_fast");
+    const body = rows.length
+      ? `<div class="tlist glass" id="arbtlist">${rows.map(arbTradeRow).join("")}</div>${more}`
+      : `<div class="empty glass"><b>No paper trades yet</b>A trade shows up here when after-cost net is ≥ 0. That same number is the money count above.</div>`;
+    const started = start != null ? `Started ${money(start, 2)}${br.reset_ts ? " at " + hms(br.reset_ts) : ""}` : "";
     return `<h1 class="title">Arb</h1>
       <div class="arbview">
-        <section class="hero glass">
+        <style>
+          .arb-money{text-align:center;padding:22px 16px 16px}
+          .arb-money .big{font-size:40px;font-weight:750;letter-spacing:-0.03em;line-height:1.1;font-variant-numeric:tabular-nums}
+          .arb-money .sub{margin-top:8px;font-size:15px}
+          .arb-money .meta{margin-top:6px;font-size:13px}
+          .arb-flash-up{animation:arbFlashUp 0.8s ease}
+          .arb-flash-dn{animation:arbFlashDn 0.8s ease}
+          @keyframes arbFlashUp{0%{background:rgba(50,200,120,.35)}100%{background:transparent}}
+          @keyframes arbFlashDn{0%{background:rgba(220,60,80,.3)}100%{background:transparent}}
+          @media (prefers-reduced-motion:reduce){.arb-flash-up,.arb-flash-dn{animation:none}}
+          .arb-row{cursor:pointer}
+          .arb-x{display:none;padding:0 16px 10px;font-size:12px}
+          .arb-row.open .arb-x{display:block}
+        </style>
+        <section class="hero glass arb-money" id="arbmoney">
           <div class="hlab">Paper arb <span class="pill ${st.cls}">${esc(st.lab)}</span>${a.paper_only !== false ? ' <span class="pill">paper only</span>' : ""}</div>
-          <div class="hrow" style="margin-top:8px"><span class="mut">${esc(st.sub)}${a.kill_switch ? " · kill switch on" : ""}${a.enabled === false ? " · disabled in config" : ""}</span></div>
-          <div class="hstats h4">
-            <div><span>Today</span><b class="${(pnl.today_usd || 0) >= 0 ? "up" : "down"}">${arbEdge(pnl.today_usd, 4)}</b></div>
-            <div><span>Total</span><b class="${(pnl.total_usd || 0) >= 0 ? "up" : "down"}">${arbEdge(pnl.total_usd, 4)}</b></div>
-            <div><span>Trades today</span><b>${todayN == null ? "–" : todayN}</b></div>
-            <div><span>Trades total</span><b>${totalN == null ? "–" : totalN}</b></div>
-          </div>
-          <div class="t2" style="padding:12px 0 0">Uptime ${arbDur(a.uptime_s)} · last tick ${hm(a.last_tick_ts)}${a.poll_s ? ` · poll ${a.poll_s}s` : ""}</div>
-          <div class="t2">Loss cap ${money(cap.used_usd, 4)} / ${money(cap.cap_usd)}${cap.stopped ? " · stopped" : cap.remaining_usd != null ? ` · ${money(cap.remaining_usd, 4)} left` : ""}</div>
-          <div class="arbcap${pctCap >= 80 ? " hot" : ""}"><b style="width:${pctCap}%"></b></div>
-          <div class="t2" style="padding-top:8px">CPU ${res.cpu_pct == null ? "–" : res.cpu_pct + "%"} · RAM ${res.rss_mb == null ? "–" : res.rss_mb + " MB"}${res.nice != null ? " · nice " + res.nice : ""}</div>
+          <div id="arbtotal" class="big ${(big || 0) >= 0 ? "up" : "down"}" data-v="${big == null ? "" : String(big)}">${paper != null ? money(paper, 2) : arbEdge(big, 4)}</div>
+          <div class="sub">Paper balance · P&amp;L this run <span id="arbrun" class="${(runPnl || 0) >= 0 ? "up" : "down"}">${arbEdge(runPnl, 4)}</span> · today <span id="arbtoday" class="${(today || 0) >= 0 ? "up" : "down"}">${arbEdge(today, 4)}</span></div>
+          <div class="meta mut" id="arbmeta">${started}${started && thru ? " · " : ""}${esc(thru)}${avgD ? " · avg " + avgD : ""}${todayN != null ? " · " + todayN + " today" : ""}</div>
+          <div class="meta mut">${arbWalletLine(br)}</div>
         </section>
-        <h2 class="sec">Pairs <span class="count">· net bps after costs</span></h2>
-        ${pairs.length ? `<div class="tlist glass">${pairs.slice(0, 12).map((r) => `<div class="row" style="min-height:44px"><div class="tx"><div class="t1">${esc(r.pair || "?")} <span class="mut" style="font-size:13px">${esc(r.kind || "")}</span></div><div class="t2">best ${arbBps(r.best_net_bps)} · worst ${arbBps(r.worst_net_bps)} · last ${arbBps(r.last_net_bps)} · ${r.n ?? 0} scans</div></div></div>`).join("")}</div>` : '<div class="empty glass">No pair scans yet</div>'}
-        ${best || worst ? `<div class="t2" style="padding:8px 0 0">Best seen: ${best ? esc(best.pair) + " " + arbBps(best.best_net_bps) : "–"} · Worst seen: ${worst ? esc(worst.pair) + " " + arbBps(worst.worst_net_bps) : "–"}</div>` : ""}
-        <h2 class="sec">Buckets <span class="count">· after-cost P&amp;L</span></h2>
-        ${buckets.length ? `<div class="tlist glass">${buckets.map((b) => {
-          const real = b.id === "paper";
-          const gross = b.id === "gross_only";
-          return `<div class="row" style="min-height:52px"><div class="tx"><div class="t1">${esc(b.label || b.id)}${real ? ' <span class="pill ok">real</span>' : gross ? ' <span class="pill warn">not real P&amp;L</span>' : ""}</div><div class="t2">${b.n_today ?? 0} today · ${b.n_total ?? 0} total</div></div><div class="rv"><span class="${(b.pnl_today_usd || 0) >= 0 ? "up" : "down"}">${arbEdge(b.pnl_today_usd, 4)}</span><small class="mut">today · after costs</small></div></div>`;
-        }).join("")}</div><div class="t2" style="padding:8px 0 0">Only “Net ≥ 0 (real P&amp;L)” is counted as official paper P&amp;L. Gross-only is labeled and still shown with after-cost (usually red) numbers — profits are not faked.</div>` : ""}
-        <h2 class="sec">Per pair <span class="count">· trades</span></h2>
-        ${pairStats.length ? `<div class="tlist glass">${pairStats.map((r) => `<div class="row" style="min-height:48px"><div class="tx"><div class="t1">${esc(r.pair || "?")}</div><div class="t2">real ${r.n_paper ?? 0} · near-miss ${r.n_near_miss ?? 0} · gross-only ${r.n_gross_only ?? 0}</div></div><div class="rv"><span class="${(r.pnl_paper_usd || 0) >= 0 ? "up" : "down"}">${arbEdge(r.pnl_paper_usd, 4)}</span><small class="mut">real P&amp;L</small></div></div>`).join("")}</div>` : '<div class="empty glass">No logged fills yet</div>'}
-        <h2 class="sec">Paper trades <span class="count">· last ${Math.min(20, trades.length)}</span></h2>
-        ${trades.length ? `<div class="tlist glass">${trades.map((r) => {
-          const tag = r.status === "paper" ? "real" : r.status === "near_miss" ? "near-miss" : r.status === "gross_only" ? "gross only" : (r.status || "");
-          const warn = r.status && r.status !== "paper";
-          return `<div class="row" style="min-height:48px"><div class="tx"><div class="t1">${esc(r.pair || "?")} <span class="mut" style="font-size:13px">${esc(r.kind || "")}${tag ? " · " + tag : ""}</span></div><div class="t2">${money(r.size_usd)} · ${hm(r.ts)}${r.buy_venue && r.sell_venue ? " · " + esc(r.buy_venue) + "→" + esc(r.sell_venue) : ""}${r.status === "gross_only" ? " · not real P&L" : ""}</div></div><div class="rv"><span class="${(r.net_usd || 0) >= 0 ? "up" : "down"}">${arbEdge(r.net_usd, 4)}</span><small class="${(r.net_bps || 0) >= 0 ? "up" : "down"}">${arbBps(r.net_bps)}</small></div></div>`;
-        }).join("")}</div>` : '<div class="empty glass"><b>No paper trades yet</b>A real trade is logged when after-cost net is ≥ 0 bps. Near-misses and gross-only fills show up in their own buckets.</div>'}
-        ${killBtn}
-        <div class="ter" style="font-size:12px;text-align:center;margin:16px 0 8px">Read-only paper status. This is not the meme desk and cannot place live arb.</div>
+        <h2 class="sec">Trades <span class="count">· official fills, newest first</span></h2>
+        ${body}
+        <div style="text-align:center">${killBtn}</div>
+        <div class="ter" style="font-size:12px;text-align:center;margin:16px 0 8px">Paper balance is start + after-cost official fills of this run — not the real wallet. Tap a row for venues. Not live arb.</div>
       </div>`;
   }
+  function arbTradeRow(r) {
+    if (!r) return "";
+    const meme = (r.group === "meme") ? ' <span class="pill">meme</span>' : "";
+    const dur = arbDurMs(r.duration_ms);
+    const en = r.entry || {}, ex = r.exit || {};
+    const legs = (en.in_usd != null || ex.out_usd != null)
+      ? `ENTRY ${money(en.in_usd, 2)} @ ${arbPx(en.price)} → EXIT ${money(ex.out_usd, 2)} @ ${arbPx(ex.price)}`
+      : "";
+    const open = String(S.arbOpenId || "") === String(r.id == null ? "" : r.id);
+    const more = `Venues ${esc(en.venue || r.buy_venue || "–")} → ${esc(ex.venue || r.sell_venue || "–")}${dur ? " · quote " + dur : ""}${r.quote_ms != null && r.quote_ms !== r.duration_ms ? " · quote " + arbDurMs(r.quote_ms) : ""}${en.out_amt != null ? " · bought " + Number(en.out_amt).toPrecision(6) : ""}${ex.in_amt != null ? " · sold " + Number(ex.in_amt).toPrecision(6) : ""}${(en.tx_sig || r.tx_sig) ? " · entry tx " + esc(String(en.tx_sig || r.tx_sig).slice(0, 8)) + "…" : ""}${ex.tx_sig ? " · exit tx " + esc(String(ex.tx_sig).slice(0, 8)) + "…" : ""}`;
+    return `<div class="row arb-row${open ? " open" : ""}" style="min-height:56px;flex-wrap:wrap" data-act="arbrow" data-arbid="${esc(r.id == null ? "" : String(r.id))}"><div class="tx"><div class="t1">${esc(r.pair || "?")}${meme}${dur ? ' <span class="mut" style="font-size:13px">· ' + dur + "</span>" : ""}</div><div class="t2">${hms(r.ts)} · ${money(r.size_usd)}${legs ? " · " + legs : ""}</div></div><div class="rv"><span class="${(r.net_usd || 0) >= 0 ? "up" : "down"}">${arbEdge(r.net_usd, 4)}</span></div><div class="arb-x mut t2">${more}</div></div>`;
+  }
+  function arbWalletLine(br) {
+    try {
+      br = br || ((arbData() || {}).bankroll) || {};
+      const snap = br.wallet_usd_at_start != null ? br.wallet_usd_at_start : br.start_usd;
+      const pk = br.wallet_pubkey ? String(br.wallet_pubkey).slice(0, 4) + "…" + String(br.wallet_pubkey).slice(-4) : "";
+      if (snap != null && !isNaN(Number(snap))) {
+        return `Real wallet at start ${money(Number(snap), 2)}${pk ? " · " + pk : ""} (not this paper balance)`;
+      }
+      const ac = S.files && S.files.account;
+      const s = S.ctl && S.ctl.s;
+      const v = (ac && (ac.equity_usd ?? ac.balance_usd ?? ac.cash_usd ?? ac.equity ?? ac.balance))
+        ?? (s && (s.wallet_usd ?? s.balance_usd ?? s.equity_usd));
+      if (v == null || isNaN(Number(v))) return "";
+      return `Shared wallet ${money(Number(v))} (not this paper balance)`;
+    } catch (e) { return ""; }
+  }
+
   async function arbKillToggle(on) {
     if (!canCtl() || S.viewer) return;
     if (!S.arbArm) { S.arbArm = true; render(true); return; }
@@ -1092,6 +1147,128 @@
     } else toast(apiErr(r));
     render(true);
   }
+
+  function arbFetch(kind, body) {
+    if (S.viewer) return vFetch("/api/viewer/arb_" + kind, body || {});
+    if (kind === "status" && !body) return api("/api/arb_status");
+    return api("/api/arb_" + kind, body || {});
+  }
+  function arbMerge(rows) {
+    const cur = Array.isArray(S.arbList) ? S.arbList.slice() : [];
+    const seen = new Set(cur.map((r) => r && r.id).filter((x) => x != null));
+    const incoming = (rows || []).filter((r) => r && r.status !== "near_miss" && r.status !== "gross_only" && r.status !== "sim_fast");
+    for (const r of incoming) {
+      if (r.id == null || !seen.has(r.id)) { cur.push(r); if (r.id != null) seen.add(r.id); }
+    }
+    cur.sort((a, b) => (b.id || 0) - (a.id || 0) || (b.ts || 0) - (a.ts || 0));
+    S.arbList = cur;
+  }
+  async function arbKick() {
+    if (S.arbKickBusy) return;
+    S.arbKickBusy = true;
+    try {
+      if (S.viewer || ctlAuth()) {
+        const r = await arbFetch("status");
+        if (r && r.status === 200 && r.j && r.j.arb) {
+          S.ctl = S.ctl || {}; S.ctl.s = S.ctl.s || {}; S.ctl.st = S.ctl.st || (S.viewer ? "ok" : S.ctl.st);
+          if (r.j.arb) S.ctl.s.arb = r.j.arb;
+          arbMerge(r.j.arb.trades);
+        }
+        if (!S.arbList || !S.arbList.length) {
+          const t = await arbFetch("trades", { limit: 50 });
+          if (t && t.status === 200 && t.j && Array.isArray(t.j.rows)) {
+            arbMerge(t.j.rows);
+            S.arbMore = !!t.j.has_more;
+            S.arbBefore = t.j.next_before_id;
+          }
+        }
+      }
+    } catch (e) {}
+    finally { S.arbKickBusy = false; if (S.tab === "arb") render(true); }
+  }
+  async function arbMore() {
+    if (S.arbLoading) return;
+    S.arbLoading = true; render(true);
+    try {
+      const t = await arbFetch("trades", { limit: 50, before_id: S.arbBefore || null });
+      if (t && t.status === 200 && t.j && Array.isArray(t.j.rows)) {
+        arbMerge(t.j.rows);
+        S.arbMore = !!t.j.has_more;
+        S.arbBefore = t.j.next_before_id;
+      }
+    } catch (e) {}
+    S.arbLoading = false; render(true);
+  }
+  function arbPaintMoney(a, prevPnl, prevBr) {
+    const el = document.getElementById("arbtotal");
+    if (!el || !a) return;
+    const br = a.bankroll || {}, pnl = a.pnl || {}, th = a.throughput || {};
+    const paper = br.paper_usd, runPnl = br.run_pnl_usd != null ? br.run_pnl_usd : pnl.total_usd;
+    const big = paper != null ? paper : runPnl;
+    const was = (prevBr && prevBr.paper_usd != null) ? prevBr.paper_usd : (prevPnl && prevPnl.total_usd);
+    el.textContent = paper != null ? money(paper, 2) : arbEdge(big, 4);
+    el.classList.remove("up", "down", "arb-flash-up", "arb-flash-dn");
+    el.classList.add((big || 0) >= 0 ? "up" : "down");
+    if (was != null && big != null && Number(big) !== Number(was)) {
+      el.classList.add(Number(big) > Number(was) ? "arb-flash-up" : "arb-flash-dn");
+    }
+    const td = document.getElementById("arbtoday");
+    if (td) {
+      td.textContent = arbEdge(pnl.today_usd, 4);
+      td.classList.remove("up", "down");
+      td.classList.add((pnl.today_usd || 0) >= 0 ? "up" : "down");
+    }
+    const rn = document.getElementById("arbrun");
+    if (rn) {
+      rn.textContent = arbEdge(runPnl, 4);
+      rn.classList.remove("up", "down");
+      rn.classList.add((runPnl || 0) >= 0 ? "up" : "down");
+    }
+    const meta = document.getElementById("arbmeta");
+    if (meta) {
+      const start = br.start_usd;
+      const started = start != null ? ("Started " + money(start, 2) + (br.reset_ts ? " at " + hms(br.reset_ts) : "")) : "";
+      const perH = th.per_hour, tmin = th.target_min_per_hour, tmax = th.target_max_per_hour;
+      const thru = (perH == null || isNaN(Number(perH))) ? "" : (Number(perH).toFixed(Number(perH) < 10 ? 1 : 0) + "/hr vs " + (tmin != null ? tmin : 300) + "–" + (tmax != null ? tmax : 2300) + " target");
+      const avgD = arbDurMs(th.avg_duration_ms);
+      const todayN = pnl.today_n;
+      meta.textContent = started + (started && thru ? " · " : "") + thru + (avgD ? " · avg " + avgD : "") + (todayN != null ? " · " + todayN + " today" : "");
+    }
+  }
+  async function arbTick() {
+    if (S.tab !== "arb" || document.hidden) return;
+    if (!(S.viewer || ctlAuth())) return;
+    try {
+      const r = await arbFetch("status");
+      if (r && r.status === 200 && r.j && r.j.arb && r.j.arb.available !== false) {
+        S.ctl = S.ctl || {}; S.ctl.s = S.ctl.s || {};
+        const prevPnl = (S.ctl.s.arb && S.ctl.s.arb.pnl) || {};
+        const prevBr = (S.ctl.s.arb && S.ctl.s.arb.bankroll) || {};
+        S.ctl.s.arb = r.j.arb;
+        arbPaintMoney(r.j.arb, prevPnl, prevBr);
+        const ids = new Set((S.arbList || []).map((x) => x && x.id).filter((x) => x != null));
+        const fresh = (Array.isArray(r.j.arb.trades) ? r.j.arb.trades : []).filter((x) => x && x.id != null && !ids.has(x.id) && x.status !== "near_miss" && x.status !== "gross_only" && x.status !== "sim_fast");
+        if (fresh.length) {
+          arbMerge(fresh);
+          const list = document.getElementById("arbtlist");
+          if (list && S.tab === "arb") {
+            // Prepend new rows without resetting scroll.
+            const html = fresh.sort((a, b) => (b.id || 0) - (a.id || 0)).map(arbTradeRow).join("");
+            list.insertAdjacentHTML("afterbegin", html);
+          }
+        }
+      }
+    } catch (e) {}
+  }
+  function arbStartTick() {
+    if (S.arbTimer) return;
+    S.arbTimer = setInterval(arbTick, 2000);
+    arbTick();
+  }
+  function arbStopTick() {
+    if (S.arbTimer) { clearInterval(S.arbTimer); S.arbTimer = 0; }
+  }
+
 
   function viewAccount() {
     if (S.viewer) return viewViewerAccount();
@@ -1265,6 +1442,8 @@
     else if (act === "rpid") Replay.open({ id: Number(t.dataset.id) });
     else if (act === "guide") openGuide();
     else if (act === "arbkill") arbKillToggle(t.dataset.on === "1");
+    else if (act === "arbmore") arbMore();
+    else if (act === "arbrow") { S.arbOpenId = (String(S.arbOpenId || "") === String(t.dataset.arbid || "") ? null : (t.dataset.arbid || null)); render(true); }
   });
   function toast(msg) { const el = $("#toast"); el.textContent = msg; el.classList.remove("out"); el.hidden = false; el.onclick = () => { el.hidden = true; }; clearTimeout(toast.t); clearTimeout(toast.u); const ms = Math.max(2200, Math.min(6000, 1400 + String(msg).length * 55)); toast.t = setTimeout(() => { el.classList.add("out"); toast.u = setTimeout(() => { el.hidden = true; el.classList.remove("out"); }, 400); }, ms); }
   async function invite() {
